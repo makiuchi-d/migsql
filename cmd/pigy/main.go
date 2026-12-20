@@ -2,6 +2,7 @@
 package main
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/url"
@@ -9,18 +10,25 @@ import (
 	"strings"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
-	"github.com/jmoiron/sqlx"
 	"github.com/spf13/cobra"
 
-	"github.com/makiuchi-d/sql-migration"
-	"github.com/makiuchi-d/sql-migration/cmd"
-	"github.com/makiuchi-d/sql-migration/dialect/pg"
+	"github.com/makiuchi-d/migsql"
+	"github.com/makiuchi-d/migsql/cmd"
+	"github.com/makiuchi-d/migsql/tempdb/temppg"
 )
 
 const name = "pigy"
 
 var (
-	d     = pg.New()
+	server = temppg.New()
+	tool   = &cmd.Tool{
+		Name:         name,
+		Dialect:      migsql.Postgres,
+		InitSQL:      initSQL,
+		UpTemplate:   upTemplate,
+		DownTemplate: downTemplate,
+		OpenTemp:     server.Open,
+	}
 	flags cmd.Flags
 
 	dbHost string
@@ -39,7 +47,7 @@ var root = &cobra.Command{
 	SilenceUsage:  true,
 	Version:       cmd.Version(),
 	PersistentPostRunE: func(c *cobra.Command, args []string) error {
-		return d.Close()
+		return server.Close()
 	},
 }
 
@@ -58,7 +66,7 @@ func init() {
 This file sets up the initial state of the database,
 including the _migrations table used to track applied migrations.`,
 		RunE: func(c *cobra.Command, args []string) error {
-			return cmd.Init(&flags, name, d)
+			return tool.Init(&flags)
 		},
 	}
 	flags.AddFlagForce(cmdInit)
@@ -70,7 +78,7 @@ including the _migrations table used to track applied migrations.`,
 The up file defines the forward migration. The down file contains
 the corresponding rollback, ensuring changes can be reversed.`,
 		RunE: func(c *cobra.Command, args []string) error {
-			return cmd.Create(&flags, args, name, d)
+			return tool.Create(&flags, title(args))
 		},
 	}
 	flags.AddFlagNumber(cmdCreate)
@@ -83,9 +91,9 @@ Applies the up migration to a temporary database and then rolls it back
 using the down migration to verify that no differences remain.`,
 		RunE: func(c *cobra.Command, args []string) error {
 			if checkFrom >= 0 {
-				return cmd.CheckFrom(&flags, checkFrom)
+				return tool.CheckFrom(c.Context(), &flags, checkFrom)
 			}
-			return cmd.Check(&flags, d)
+			return tool.Check(c.Context(), &flags)
 		},
 	}
 	flags.AddFlagNumber(cmdCheck)
@@ -97,7 +105,7 @@ using the down migration to verify that no differences remain.`,
 		Long: `Applies up migrations sequentially and generates a SQL file
 that reproduces the database state at that point.`,
 		RunE: func(c *cobra.Command, args []string) error {
-			return cmd.Snapshot(&flags, name, d)
+			return tool.Snapshot(c.Context(), &flags)
 		},
 	}
 	flags.AddFlagNumber(cmdSnapshot)
@@ -118,7 +126,7 @@ The database is connected when any of -d, -h, -p and -U is given.`,
 				return errors.New("data source or dump file is required")
 			}
 			defer db.Close()
-			return cmd.List(&flags, db, d)
+			return tool.List(c.Context(), &flags, db)
 		},
 	}
 	flags.AddFlagNumber(cmdList)
@@ -139,7 +147,7 @@ The database is connected when any of -d, -h, -p and -U is given.`,
 			if db != nil {
 				defer db.Close()
 			}
-			return cmd.Status(&flags, db, d)
+			return tool.Status(c.Context(), &flags, db)
 		},
 	}
 	addFlagsForDB(cmdStatus)
@@ -160,7 +168,7 @@ and the password file (~/.pgpass) as libpq does.`,
 				return err
 			}
 			defer db.Close()
-			return cmd.Apply(&flags, db, applyYes, d)
+			return tool.Apply(c.Context(), &flags, db, applyYes)
 		},
 	}
 	flags.AddFlagNumber(cmdApply)
@@ -190,23 +198,23 @@ func addFlagsForDB(c *cobra.Command) {
 	fs.StringVarP(&dbName, "dbname", "d", "", "database name, or a connection URI / conninfo string (PGDATABASE)")
 }
 
-func openDBOrDumpFile(c *cobra.Command, args []string) (*sqlx.DB, error) {
+func openDBOrDumpFile(c *cobra.Command, args []string) (*sql.DB, error) {
 	fs := c.Flags()
 	if fs.Changed("dbname") || fs.Changed("host") || fs.Changed("port") || fs.Changed("username") {
 		return openDB()
 	}
 	if len(args) > 0 {
-		return sqlmigration.OpenDumpFile(d, args[0])
+		return tool.OpenDumpFile(c.Context(), args[0])
 	}
 	return nil, nil
 }
 
-func openDB() (*sqlx.DB, error) {
+func openDB() (*sql.DB, error) {
 	cs, err := connString(dbName, dbHost, dbPort, dbUser)
 	if err != nil {
 		return nil, err
 	}
-	return sqlx.Open("pgx", cs)
+	return sql.Open("pgx", cs)
 }
 
 // connString builds the connection string for pgx.
@@ -262,4 +270,12 @@ func quoteConnValue(s string) string {
 	s = strings.ReplaceAll(s, `\`, `\\`)
 	s = strings.ReplaceAll(s, `'`, `\'`)
 	return "'" + s + "'"
+}
+
+// title returns the title argument of create.
+func title(args []string) string {
+	if len(args) == 0 {
+		return ""
+	}
+	return args[0]
 }

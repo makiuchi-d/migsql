@@ -2,23 +2,31 @@
 package main
 
 import (
+	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"os/user"
 
 	mysqldrv "github.com/go-sql-driver/mysql"
-	"github.com/jmoiron/sqlx"
 	"github.com/spf13/cobra"
 
-	"github.com/makiuchi-d/sql-migration"
-	"github.com/makiuchi-d/sql-migration/cmd"
-	"github.com/makiuchi-d/sql-migration/dialect/mysql"
+	"github.com/makiuchi-d/migsql"
+	"github.com/makiuchi-d/migsql/cmd"
+	"github.com/makiuchi-d/migsql/tempdb/tempmysql"
 )
 
 const name = "migy"
 
 var (
-	d     = mysql.Dialect{}
+	tool = &cmd.Tool{
+		Name:         name,
+		Dialect:      migsql.MySQL,
+		InitSQL:      initSQL,
+		UpTemplate:   upTemplate,
+		DownTemplate: downTemplate,
+		OpenTemp:     tempmysql.Open,
+	}
 	flags cmd.Flags
 
 	dbHost string
@@ -54,7 +62,7 @@ func init() {
 This file sets up the initial state of the database,
 including the _migrations table used to track applied migrations.`,
 		RunE: func(c *cobra.Command, args []string) error {
-			return cmd.Init(&flags, name, d)
+			return tool.Init(&flags)
 		},
 	}
 	flags.AddFlagForce(cmdInit)
@@ -66,7 +74,7 @@ including the _migrations table used to track applied migrations.`,
 The up file defines the forward migration. The down file contains
 the corresponding rollback, ensuring changes can be reversed.`,
 		RunE: func(c *cobra.Command, args []string) error {
-			return cmd.Create(&flags, args, name, d)
+			return tool.Create(&flags, title(args))
 		},
 	}
 	flags.AddFlagNumber(cmdCreate)
@@ -79,9 +87,9 @@ Applies the up migration to a temporary database and then rolls it back
 using the down migration to verify that no differences remain.`,
 		RunE: func(c *cobra.Command, args []string) error {
 			if checkFrom >= 0 {
-				return cmd.CheckFrom(&flags, checkFrom)
+				return tool.CheckFrom(c.Context(), &flags, checkFrom)
 			}
-			return cmd.Check(&flags, d)
+			return tool.Check(c.Context(), &flags)
 		},
 	}
 	flags.AddFlagNumber(cmdCheck)
@@ -93,7 +101,7 @@ using the down migration to verify that no differences remain.`,
 		Long: `Applies up migrations sequentially and generates a SQL file
 that reproduces the database state at that point.`,
 		RunE: func(c *cobra.Command, args []string) error {
-			return cmd.Snapshot(&flags, name, d)
+			return tool.Snapshot(c.Context(), &flags)
 		},
 	}
 	flags.AddFlagNumber(cmdSnapshot)
@@ -105,7 +113,7 @@ that reproduces the database state at that point.`,
 		Long: `Lists migration files needed to reach the target migration number by
 comparing the migration directory with the database or dump file.`,
 		RunE: func(c *cobra.Command, args []string) error {
-			db, err := openDBOrDumpFile(args)
+			db, err := openDBOrDumpFile(c.Context(), args)
 			if err != nil {
 				return err
 			}
@@ -113,7 +121,7 @@ comparing the migration directory with the database or dump file.`,
 				return errors.New("data source or dump file is required")
 			}
 			defer db.Close()
-			return cmd.List(&flags, db, d)
+			return tool.List(c.Context(), &flags, db)
 		},
 	}
 	flags.AddFlagNumber(cmdList)
@@ -126,14 +134,14 @@ comparing the migration directory with the database or dump file.`,
 Compares migration files with the given database or dump file
 and summarizes their current status.`,
 		RunE: func(c *cobra.Command, args []string) error {
-			db, err := openDBOrDumpFile(args)
+			db, err := openDBOrDumpFile(c.Context(), args)
 			if err != nil {
 				return err
 			}
 			if db != nil {
 				defer db.Close()
 			}
-			return cmd.Status(&flags, db, d)
+			return tool.Status(c.Context(), &flags, db)
 		},
 	}
 	addFlagsForDB(cmdStatus)
@@ -151,7 +159,7 @@ This command requires a live database connection.`,
 				return err
 			}
 			defer db.Close()
-			return cmd.Apply(&flags, db, applyYes, d)
+			return tool.Apply(c.Context(), &flags, db, applyYes)
 		},
 	}
 	flags.AddFlagNumber(cmdApply)
@@ -182,7 +190,7 @@ func addFlagsForDB(c *cobra.Command) {
 }
 
 // openDB opens the database given by --host or --dsn.
-func openDB(args []string) (*sqlx.DB, error) {
+func openDB(args []string) (*sql.DB, error) {
 	if dbDsn != "" {
 		return openDSN(dbDsn)
 	}
@@ -194,17 +202,17 @@ func openDB(args []string) (*sqlx.DB, error) {
 
 // openDBOrDumpFile opens the database given by --host or --dsn, or the dump
 // file given as the argument. It returns nil if none is given.
-func openDBOrDumpFile(args []string) (*sqlx.DB, error) {
+func openDBOrDumpFile(ctx context.Context, args []string) (*sql.DB, error) {
 	if dbDsn != "" || dbHost != "" {
 		return openDB(args)
 	}
 	if len(args) > 0 {
-		return sqlmigration.OpenDumpFile(d, args[0])
+		return tool.OpenDumpFile(ctx, args[0])
 	}
 	return nil, nil
 }
 
-func openHost(args []string) (*sqlx.DB, error) {
+func openHost(args []string) (*sql.DB, error) {
 	db := dbName
 	if db == "" {
 		if len(args) < 1 {
@@ -227,14 +235,22 @@ func openHost(args []string) (*sqlx.DB, error) {
 	c.Addr = fmt.Sprintf("%s:%d", dbHost, dbPort)
 	c.DBName = db
 	c.ParseTime = true
-	return sqlx.Open("mysql", c.FormatDSN())
+	return sql.Open("mysql", c.FormatDSN())
 }
 
-func openDSN(dsn string) (*sqlx.DB, error) {
+func openDSN(dsn string) (*sql.DB, error) {
 	c, err := mysqldrv.ParseDSN(dsn)
 	if err != nil {
 		return nil, err
 	}
 	c.ParseTime = true
-	return sqlx.Open("mysql", c.FormatDSN())
+	return sql.Open("mysql", c.FormatDSN())
+}
+
+// title returns the title argument of create.
+func title(args []string) string {
+	if len(args) == 0 {
+		return ""
+	}
+	return args[0]
 }
