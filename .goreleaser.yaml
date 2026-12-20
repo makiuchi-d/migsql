@@ -1,0 +1,33 @@
+version: 2
+
+project_name: migsql
+
+builds:
+  - id: migy
+    main: ./cmd/migy
+    binary: migy
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    # The version is taken from the VCS info by debug.ReadBuildInfo().
+    ldflags:
+      - -s -w
+  - id: pigy
+    main: ./cmd/pigy
+    binary: pigy
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+
+checksum:
+  name_template: checksums.txt
