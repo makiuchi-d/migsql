@@ -25,11 +25,19 @@ END//
 DELIMITER ;
 `
 
-const upTemplate = `INSERT INTO _migrations (id, title, applied) VALUES ({{.Version}}, '{{.Title}}', now());
--- Write your forward migration SQL statements below.
+// The record of _migrations is changed last, so that a failure in the
+// middle leaves the record as before and running again stops at the error.
+const upTemplate = `-- ---- Write your forward migration SQL statements below. ----
+
+
+-- ---- Write your forward migration SQL statements above. ----
+INSERT INTO _migrations (id, title, applied) VALUES ({{.Version}}, '{{.Title}}', now());
 `
 
 const downTemplate = `CALL _migration_exists({{.Version}});
+-- ---- Write your rollback SQL statements below. ----
+
+
+-- ---- Write your rollback SQL statements above. ----
 DELETE FROM _migrations WHERE id = {{.Version}};
--- Write your rollback SQL statements below.
 `
