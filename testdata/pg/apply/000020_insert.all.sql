@@ -56,5 +56,15 @@ INSERT INTO "posts" ("id", "user_id", "body") OVERRIDING SYSTEM VALUE VALUES
 world'),
   (2, 2, 'bye');
 
+CREATE OR REPLACE PROCEDURE _migration_exists(IN input_id integer)
+ LANGUAGE plpgsql
+AS $procedure$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM _migrations WHERE id = input_id) THEN
+    RAISE EXCEPTION 'migration not found';
+  END IF;
+END
+$procedure$;
+
 SELECT setval('"posts_id_seq"', 2, true);
 

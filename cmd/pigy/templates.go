@@ -11,13 +11,23 @@ const initSQL = `CREATE TABLE _migrations (
 );
 
 INSERT INTO _migrations (id, applied, title) VALUES (0, now(), 'init');
+
+CREATE PROCEDURE _migration_exists(input_id INTEGER)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM _migrations WHERE id = input_id) THEN
+    RAISE EXCEPTION 'migration not found';
+  END IF;
+END
+$$;
 `
 
 const upTemplate = `INSERT INTO _migrations (id, title, applied) VALUES ({{.Number}}, '{{.Title}}', now());
 -- Write your forward migration SQL statements below.
 `
 
-// The division by zero fails the migration if the record does not exist.
-const downTemplate = `WITH deleted AS (DELETE FROM _migrations WHERE id = {{.Number}} RETURNING id) SELECT 1/count(*) FROM deleted;
+const downTemplate = `CALL _migration_exists({{.Number}});
+DELETE FROM _migrations WHERE id = {{.Number}};
 -- Write your rollback SQL statements below.
 `

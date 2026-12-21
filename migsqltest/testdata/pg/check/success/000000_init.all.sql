@@ -8,3 +8,13 @@ CREATE TABLE _migrations (
 );
 
 INSERT INTO _migrations (id, applied, title) VALUES (0, now(), 'init');
+
+CREATE PROCEDURE _migration_exists(input_id INTEGER)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM _migrations WHERE id = input_id) THEN
+    RAISE EXCEPTION 'migration not found';
+  END IF;
+END
+$$;

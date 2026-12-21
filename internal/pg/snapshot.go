@@ -41,8 +41,8 @@ func HasMigrationTable(ctx context.Context, q Querier) (bool, error) {
 	return ok, nil
 }
 
-// TakeSnapshot reads the tables, their records and the sequences of the
-// current schema.
+// TakeSnapshot reads the tables, their records, the sequences and the
+// stored procedures of the current schema.
 func TakeSnapshot(ctx context.Context, q Querier) (*dbstate.Snapshot, error) {
 	seqs, err := getSequences(ctx, q)
 	if err != nil {
@@ -67,6 +67,20 @@ func TakeSnapshot(ctx context.Context, q Querier) (*dbstate.Snapshot, error) {
 		}
 		ss.Records[t.Name] = rec
 	}
+
+	procs, err := getProcedures(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	// The tables a procedure uses are not known without parsing its body,
+	// and a procedure in SQL language requires them on CREATE PROCEDURE.
+	// So procedures are created after all tables.
+	for _, p := range procs {
+		for _, t := range tbls {
+			p.Deps = append(p.Deps, t.Ref())
+		}
+	}
+	ss.Objects = append(ss.Objects, procs...)
 
 	ss.Objects, err = dbstate.SortObjects(ss.Objects)
 	if err != nil {
@@ -536,4 +550,49 @@ func literal(form int, v sql.NullString) string {
 		return `'\x` + v.String + `'`
 	}
 	return v.String
+}
+
+// ---- procedures
+
+// qProcedures lists the procedures in the current schema, except the ones
+// of extensions.
+const qProcedures = `
+SELECT p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')',
+       n.nspname,
+       pg_get_functiondef(p.oid)
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+ WHERE n.nspname = current_schema() AND p.prokind = 'p'
+   AND NOT EXISTS (SELECT 1 FROM pg_depend d
+                    WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
+ ORDER BY 1`
+
+func getProcedures(ctx context.Context, q Querier) ([]*dbstate.Object, error) {
+	var objs []*dbstate.Object
+	err := dbutil.Each(ctx, q, func(rows *sql.Rows) error {
+		var name, schema, def string
+		if err := rows.Scan(&name, &schema, &def); err != nil {
+			return err
+		}
+		objs = append(objs, &dbstate.Object{
+			Kind:  dbstate.KindProcedure,
+			Name:  name,
+			Stmts: []string{unqualify(strings.TrimSpace(def), schema)},
+		})
+		return nil
+	}, qProcedures)
+	return objs, err
+}
+
+// unqualify removes the schema name that pg_get_functiondef always puts
+// before the procedure name, as the tables are written without it.
+func unqualify(def, schema string) string {
+	const head = "CREATE OR REPLACE PROCEDURE "
+	if rest, ok := strings.CutPrefix(def, head+quoteIdent(schema)+"."); ok {
+		return head + rest
+	}
+	if rest, ok := strings.CutPrefix(def, head+schema+"."); ok {
+		return head + rest
+	}
+	return def
 }
