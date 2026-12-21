@@ -1,8 +1,8 @@
 // Package dbstate holds the state of a database schema in a dialect neutral
-// container, and compares and writes it out.
+// container, and writes it out.
 //
 // All dialect knowledge is baked into strings when a State is read:
-// Diff and Dump never know which database the State came from.
+// the users of a State never know which database the State came from.
 package dbstate
 
 import (
@@ -51,7 +51,7 @@ type Object struct {
 	After  string // e.g. "\nDELIMITER ;"
 }
 
-// Ref refers an Object.
+// Ref refers to an Object.
 type Ref struct {
 	Kind Kind
 	Name string

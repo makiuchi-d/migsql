@@ -1,4 +1,4 @@
-// Package dbutil is the helpers of database/sql for the dialects.
+// Package dbutil provides the helpers of database/sql for the dialects.
 package dbutil
 
 import (

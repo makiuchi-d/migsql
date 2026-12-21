@@ -1,4 +1,4 @@
-// Package migsqltest is the tools to verify the migrations: whether an
+// Package migsqltest provides the tools to verify the migrations: whether an
 // up/down migration is reversible, and whether a snapshot (*.all.sql)
 // reproduces the state. It also generates the snapshots.
 //

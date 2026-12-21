@@ -85,10 +85,12 @@ the corresponding rollback, ensuring changes can be reversed.`,
 
 	cmdCheck := &cobra.Command{
 		Use:   "check [flags]",
-		Short: "Check if an up/down migration pair is reversible",
+		Short: "Check if an up/down migration pair is reversible and its snapshot matches",
 		Long: `Check if an up/down migration pair is reversible.
 Applies the up migration to a temporary database and then rolls it back
-using the down migration to verify that no differences remain.`,
+using the down migration to verify that no differences remain.
+If the migration has a snapshot file (*.all.sql), also verifies that it
+reproduces the state after the up migration.`,
 		RunE: func(c *cobra.Command, args []string) error {
 			if checkFrom >= 0 {
 				return tool.CheckFrom(c.Context(), &flags, checkFrom)
@@ -97,7 +99,7 @@ using the down migration to verify that no differences remain.`,
 		},
 	}
 	flags.AddFlagTarget(cmdCheck)
-	cmd.VerVarP(cmdCheck.Flags(), &checkFrom, "from", "", "n", "check each migration from this to --target")
+	cmd.VerVarP(cmdCheck.Flags(), &checkFrom, "from", "", "", "check each migration from this to --target")
 
 	cmdSnapshot := &cobra.Command{
 		Use:   "snapshot",

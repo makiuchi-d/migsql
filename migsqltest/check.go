@@ -12,7 +12,7 @@ import (
 var snapshotIgnores = map[string][]string{"_migrations": {"applied"}}
 
 // Check checks that the up/down migration of ver (Latest for the latest) is
-// reversible, and that its *.all.sql, if exists, reproduces the state after
+// reversible, and that its *.all.sql, if it exists, reproduces the state after
 // the up migration.
 // It returns the differences found, or nil if none.
 // The progress is written to logw, if not nil.

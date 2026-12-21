@@ -27,8 +27,8 @@ func (s Status) IsApplied() bool {
 
 // Status returns the status of each migration, from the oldest to the latest.
 //
-// If q is nil (including a nil *sql.DB), the database is not read and every
-// migration is not applied.
+// If q is nil (including a nil *sql.DB), the database is not read and no
+// migration is applied.
 func (ms *Migrations) Status(ctx context.Context, q Querier) ([]Status, error) {
 	var hists []history
 	if !isNil(q) {

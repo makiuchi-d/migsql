@@ -10,7 +10,7 @@ import (
 
 // Snapshot applies the migrations up to ver (Latest for the latest) and
 // writes the state as a SQL file to out: the body of the *.all.sql of ver.
-// The snapshot of ver itself is not used even if exists.
+// The snapshot of ver itself is not used even if it exists.
 // The progress is written to logw, if not nil.
 //
 // The errors on ver are the same as Check.
