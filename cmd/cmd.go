@@ -9,7 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"runtime/debug"
 	"strconv"
 
@@ -62,7 +64,13 @@ func (f *Flags) Out() io.Writer {
 
 // load reads the migration files in --dir.
 func (t *Tool) load(f *Flags) (*migsql.Migrations, error) {
-	return migsql.Load(os.DirFS(f.Dir), t.Dialect)
+	ms, err := migsql.Load(os.DirFS(f.Dir), t.Dialect)
+	// The paths in the errors of os.DirFS are relative to --dir.
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		pe.Path = filepath.Join(f.Dir, pe.Path)
+	}
+	return ms, err
 }
 
 // verValue parses a version flag in base 10 (000010 => 10).
@@ -130,6 +138,6 @@ func Main(c *cobra.Command) {
 	if errors.As(err, &ee) {
 		os.Exit(int(ee))
 	}
-	fmt.Fprintln(os.Stderr, "error:", err.Error())
+	fmt.Fprintf(os.Stderr, "%s: %v\n", c.Name(), err)
 	os.Exit(255)
 }

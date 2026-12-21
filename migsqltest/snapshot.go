@@ -12,6 +12,8 @@ import (
 // writes the state as a SQL file to out: the body of the *.all.sql of ver.
 // The snapshot of ver itself is not used even if exists.
 // The progress is written to logw, if not nil.
+//
+// The errors on ver are the same as Check.
 func Snapshot(ctx context.Context, ms *migsql.Migrations, ver int, openDB OpenFunc, out, logw io.Writer) error {
 	mig, prev, err := target(ms, ver)
 	if err != nil {

@@ -63,7 +63,7 @@ func (t *Tool) Create(f *Flags, title string) error {
 			break
 		}
 	} else if m, ok := ms.Find(ver); ok {
-		return fmt.Errorf("duplicate version: %06d %v", ver, m.Title)
+		return fmt.Errorf("%w: %06d %v", migsql.ErrDuplicateVersion, ver, m.Title)
 	}
 
 	data := struct {
@@ -124,11 +124,11 @@ func (t *Tool) CheckFrom(ctx context.Context, f *Flags, from int) error {
 		return err
 	}
 	if _, ok := ms.Find(from); !ok {
-		return fmt.Errorf("%w: version=%06d", migsql.ErrNoMigration, from)
+		return fmt.Errorf("%w: %06d", migsql.ErrVersionNotFound, from)
 	}
 	if to != migsql.Latest {
 		if _, ok := ms.Find(to); !ok {
-			return fmt.Errorf("%w: version=%06d", migsql.ErrNoMigration, to)
+			return fmt.Errorf("%w: %06d", migsql.ErrVersionNotFound, to)
 		}
 	}
 
@@ -179,7 +179,7 @@ func (t *Tool) Snapshot(ctx context.Context, f *Flags) error {
 	} else if m, ok := ms.Find(f.Target); ok {
 		mig = m
 	} else {
-		return fmt.Errorf("%w: version=%06d", migsql.ErrNoMigration, f.Target)
+		return fmt.Errorf("%w: %06d", migsql.ErrVersionNotFound, f.Target)
 	}
 	name, exists := mig.SnapshotFile()
 	path := filepath.Join(f.Dir, name)

@@ -30,8 +30,8 @@ func TestFileNamesFromSnapshot(t *testing.T) {
 		mig(40, "fourth", true, false),
 	}
 
-	if _, err := fileNamesFromSnapshot(migs[3:]); !errors.Is(err, ErrNoMigration) {
-		t.Errorf("must be ErrNoMigration: %v", err)
+	if _, err := fileNamesFromSnapshot(migs[3:]); !errors.Is(err, ErrNoSnapshot) {
+		t.Errorf("must be ErrNoSnapshot: %v", err)
 	}
 
 	tests := map[string]struct {
@@ -62,6 +62,7 @@ func TestFileNamesToApply(t *testing.T) {
 		mig(30, "third", false, true),
 		mig(40, "fourth", true, false),
 		mig(50, "fifth", true, true),
+		mig(60, "dbonly", false, false), // recorded in the database only
 	}
 
 	tests := map[string]struct {
@@ -72,10 +73,11 @@ func TestFileNamesToApply(t *testing.T) {
 		"0 to 20":  {0, 20, []string{"000010_first.up.sql", "000020_second.up.sql"}, nil},
 		"20 to 0":  {20, 0, []string{"000020_second.down.sql", "000010_first.down.sql"}, nil},
 		"10 to 10": {10, 10, nil, nil},
-		"10 to 40": {10, 40, nil, ErrSequenceGap},
+		"10 to 40": {10, 40, nil, ErrNoUpDown},
 		"30 to 50": {30, 50, []string{"000040_fourth.up.sql", "000050_fifth.up.sql"}, nil},
 		"50 to 30": {50, 30, []string{"000050_fifth.down.sql", "000040_fourth.down.sql"}, nil},
-		"to none":  {10, 15, nil, ErrNoMigration},
+		"to none":  {10, 15, nil, ErrVersionNotFound},
+		"60 to 50": {60, 50, nil, ErrUnknownVersion},
 	}
 	for name, test := range tests {
 		files, err := fileNamesToApply(migs, test.current, test.target)

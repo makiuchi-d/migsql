@@ -11,13 +11,36 @@ import (
 // Latest is the target version meaning the latest migration.
 const Latest = -1
 
+// The errors of the migration files, returned by Load.
 var (
-	ErrNoMigration      = errors.New("no migration found")
+	// ErrNoMigration means that the FS has no migration file.
+	ErrNoMigration = errors.New("no migration file")
+	// ErrDuplicateVersion means that two files of the same kind have the
+	// same version.
 	ErrDuplicateVersion = errors.New("duplicate version")
-	ErrMissingFile      = errors.New("missing")
-	ErrTitleMismatch    = errors.New("title mismatch")
-	ErrInvalidFormat    = errors.New("invalid format")
-	ErrSequenceGap      = errors.New("sequence gap")
+	// ErrTitleMismatch means that the files of the same version have
+	// different titles.
+	ErrTitleMismatch = errors.New("title mismatch")
+	// ErrMissingFile means that only one of the up/down files exists.
+	ErrMissingFile = errors.New("missing file")
+	// ErrInvalidIgnore means that an ignore directive is malformed.
+	ErrInvalidIgnore = errors.New("invalid ignore directive")
+)
+
+// The errors on planning the migration.
+var (
+	// ErrVersionNotFound means that the given version is not in the files.
+	ErrVersionNotFound = errors.New("version not found")
+	// ErrNoSnapshot means that the database is empty and there is no
+	// snapshot file (*.all.sql) to start from.
+	ErrNoSnapshot = errors.New("no snapshot file")
+	// ErrUnknownVersion means that a version applied to the database is not
+	// in the files, so it cannot be rolled back.
+	// The database may be newer than the files.
+	ErrUnknownVersion = errors.New("version applied to the database is not in the files")
+	// ErrNoUpDown means that a migration to pass through has no up/down
+	// files, only a snapshot file.
+	ErrNoUpDown = errors.New("no up/down migration")
 
 	// ErrNoMigrationTable means that the database has no '_migrations' table:
 	// the database is empty.
@@ -80,6 +103,15 @@ func (m *Migration) Ignores() map[string][]string {
 
 func (m *Migration) hasUpDown() bool { return m.up != "" }
 
+// errNoUpDown returns the error of passing through m without up/down files.
+func (m *Migration) errNoUpDown() error {
+	if m.all == "" {
+		// recorded in the database but not in the files
+		return fmt.Errorf("%w: %06d", ErrUnknownVersion, m.Version)
+	}
+	return fmt.Errorf("%w: %06d", ErrNoUpDown, m.Version)
+}
+
 // Migrations is the migration files in an fs.FS with the dialect to apply them.
 type Migrations struct {
 	fsys fs.FS
@@ -129,7 +161,7 @@ func (ms *Migrations) resolve(target int) (int, error) {
 	}
 	i, ok := ms.index(target)
 	if !ok {
-		return -1, fmt.Errorf("%w: version=%06d", ErrNoMigration, target)
+		return -1, fmt.Errorf("%w: %06d", ErrVersionNotFound, target)
 	}
 	return i, nil
 }

@@ -6,6 +6,7 @@ import (
 	"database/sql/driver"
 	"fmt"
 	"io/fs"
+	"strings"
 )
 
 // connector is a connection pool such as *sql.DB.
@@ -16,7 +17,7 @@ type connector interface {
 // Migrate moves the database to the target version (Latest for the latest)
 // by executing the files that Plan returns.
 // progress, if not nil, is called with the name of each file before it is
-// executed.
+// executed. A failed statement is returned as an *ExecError.
 //
 // If db is a connection pool such as *sql.DB (it has Conn(ctx)), Migrate
 // takes one connection and does everything on it, from the planning to the
@@ -71,10 +72,30 @@ func (ms *Migrations) execFile(ctx context.Context, e Execer, name string) error
 	if err != nil {
 		return err
 	}
+	i := 0
 	for s := range ms.d.Statements(b) {
+		i++
 		if _, err := e.ExecContext(ctx, s); err != nil {
-			return fmt.Errorf("%s: %w", name, err)
+			return &ExecError{File: name, Index: i, Stmt: s, Err: err}
 		}
 	}
 	return nil
 }
+
+// ExecError is the error of a statement in a migration file.
+type ExecError struct {
+	File  string // the file name
+	Index int    // the position of the statement in the file, from 1
+	Stmt  string // the statement
+	Err   error  // the error from the database
+}
+
+func (e *ExecError) Error() string {
+	head, _, _ := strings.Cut(strings.TrimSpace(e.Stmt), "\n")
+	if r := []rune(head); len(r) > 40 {
+		head = string(r[:40]) + "..."
+	}
+	return fmt.Sprintf("%s: statement #%d %q: %v", e.File, e.Index, head, e.Err)
+}
+
+func (e *ExecError) Unwrap() error { return e.Err }

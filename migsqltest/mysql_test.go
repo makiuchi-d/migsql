@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -157,15 +159,18 @@ func TestCheckMySQL(t *testing.T) {
 
 func TestCheckFail(t *testing.T) {
 	ms := load(t, filepath.Join("testdata", "mysql", "check", "success"), migsql.MySQL)
-	tests := map[string]int{
-		"no migration": 15,
-		"no previous":  0,
+	tests := map[string]struct {
+		ver int
+		err error
+	}{
+		"no migration": {15, migsql.ErrVersionNotFound},
+		"no previous":  {0, migsqltest.ErrNothingToCheck},
 	}
-	for name, ver := range tests {
+	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			_, err := migsqltest.Check(t.Context(), ms, ver, tempmysql.Open, nil)
-			if err == nil {
-				t.Fatal("must be an error")
+			_, err := migsqltest.Check(t.Context(), ms, test.ver, tempmysql.Open, nil)
+			if !errors.Is(err, test.err) {
+				t.Fatalf("error = %v, wants %v", err, test.err)
 			}
 		})
 	}
@@ -263,5 +268,21 @@ func TestCheckOpenFunc(t *testing.T) {
 		if err := db.PingContext(t.Context()); err == nil {
 			t.Errorf("database %d is not closed", i)
 		}
+	}
+}
+
+func TestCheckNothingToCheck(t *testing.T) {
+	dir := t.TempDir()
+	copyFiles(t, filepath.Join("testdata", "mysql", "snapshot"), dir, "000000_init.all.sql")
+	ms := load(t, dir, migsql.MySQL)
+
+	if _, err := migsqltest.Check(t.Context(), ms, migsql.Latest, tempmysql.Open, nil); !errors.Is(err, migsqltest.ErrNothingToCheck) {
+		t.Errorf("Check: %v", err)
+	}
+	if err := migsqltest.Snapshot(t.Context(), ms, migsql.Latest, tempmysql.Open, io.Discard, nil); !errors.Is(err, migsqltest.ErrNothingToCheck) {
+		t.Errorf("Snapshot: %v", err)
+	}
+	if _, err := migsqltest.Check(t.Context(), ms, 10, tempmysql.Open, nil); !errors.Is(err, migsql.ErrVersionNotFound) {
+		t.Errorf("Check 10: %v", err)
 	}
 }

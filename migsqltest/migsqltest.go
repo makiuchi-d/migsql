@@ -43,6 +43,10 @@ func info(logw io.Writer, a ...any) {
 	}
 }
 
+// ErrNothingToCheck means that the target is the first migration: there is
+// no migration before it to start from.
+var ErrNothingToCheck = errors.New("nothing to check")
+
 // target returns the migration of ver (Latest for the latest) and the version
 // of the migration just before it.
 func target(ms *migsql.Migrations, ver int) (*migsql.Migration, int, error) {
@@ -50,7 +54,7 @@ func target(ms *migsql.Migrations, ver int) (*migsql.Migration, int, error) {
 	for m := range ms.Backward() {
 		if mig != nil {
 			if _, ok := mig.UpFile(); !ok {
-				return nil, 0, fmt.Errorf("no up/down migration: version=%06d", mig.Version)
+				return nil, 0, fmt.Errorf("%w: %06d", migsql.ErrNoUpDown, mig.Version)
 			}
 			return mig, m.Version, nil
 		}
@@ -59,9 +63,9 @@ func target(ms *migsql.Migrations, ver int) (*migsql.Migration, int, error) {
 		}
 	}
 	if mig == nil {
-		return nil, 0, fmt.Errorf("%w: version=%06d", migsql.ErrNoMigration, ver)
+		return nil, 0, fmt.Errorf("%w: %06d", migsql.ErrVersionNotFound, ver)
 	}
-	return nil, 0, errors.New("no migration to process")
+	return nil, 0, fmt.Errorf("%w: %06d", ErrNothingToCheck, mig.Version)
 }
 
 // session is a temporary database pinned to a connection.
@@ -96,9 +100,11 @@ func (s *session) apply(ctx context.Context, file string, logw io.Writer) error 
 	if err != nil {
 		return err
 	}
+	i := 0
 	for stmt := range s.ms.Dialect().Statements(b) {
+		i++
 		if _, err := s.conn.ExecContext(ctx, stmt); err != nil {
-			return fmt.Errorf("%s: %w", file, err)
+			return &migsql.ExecError{File: file, Index: i, Stmt: stmt, Err: err}
 		}
 	}
 	return nil

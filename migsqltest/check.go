@@ -16,6 +16,10 @@ var snapshotIgnores = map[string][]string{"_migrations": {"applied"}}
 // the up migration.
 // It returns the differences found, or nil if none.
 // The progress is written to logw, if not nil.
+//
+// It returns ErrNothingToCheck if ver is the first migration (e.g. only the
+// initial migration exists), migsql.ErrNoUpDown if ver has no up/down files,
+// and migsql.ErrVersionNotFound if ver is not in the files.
 func Check(ctx context.Context, ms *migsql.Migrations, ver int, openDB OpenFunc, logw io.Writer) (Differences, error) {
 	mig, prev, err := target(ms, ver)
 	if err != nil {

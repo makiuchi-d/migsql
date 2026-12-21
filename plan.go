@@ -11,8 +11,14 @@ import (
 //
 // A database without the '_migrations' table is regarded as empty: the files
 // start from the latest snapshot (*.all.sql) up to the target.
-// If the table has no record, Plan returns ErrNoMigrationRecord.
 // If the target is older than the current, the down files are returned.
+//
+// Errors:
+//   - ErrVersionNotFound: the target is not in the files.
+//   - ErrNoSnapshot: the database is empty and no snapshot is up to the target.
+//   - ErrNoMigrationRecord: the '_migrations' table has no record.
+//   - ErrUnknownVersion: a version to roll back is not in the files.
+//   - ErrNoUpDown: a migration to pass through has only a snapshot file.
 func (ms *Migrations) Plan(ctx context.Context, q Querier, target int) ([]string, error) {
 	ti, err := ms.resolve(target)
 	if err != nil {
@@ -50,7 +56,7 @@ func findVersion(migs []*Migration, ver int) (int, error) {
 			return i, nil
 		}
 	}
-	return -1, fmt.Errorf("%w: version=%06d", ErrNoMigration, ver)
+	return -1, fmt.Errorf("%w: %06d", ErrVersionNotFound, ver)
 }
 
 // findNext returns the index of the first migration newer than ver.
@@ -60,7 +66,7 @@ func findNext(migs []*Migration, ver int) (int, error) {
 			return i, nil
 		}
 	}
-	return -1, fmt.Errorf("%w: version > %06d", ErrNoMigration, ver)
+	return -1, fmt.Errorf("%w: > %06d", ErrVersionNotFound, ver)
 }
 
 func findLatestSnapshot(migs []*Migration) (int, error) {
@@ -69,7 +75,7 @@ func findLatestSnapshot(migs []*Migration) (int, error) {
 			return i, nil
 		}
 	}
-	return -1, fmt.Errorf("%w: no snapshot (*.all.sql)", ErrNoMigration)
+	return -1, ErrNoSnapshot
 }
 
 // fileNamesFromSnapshot returns the files to make the state of the last
@@ -83,7 +89,7 @@ func fileNamesFromSnapshot(migs []*Migration) ([]string, error) {
 	files = append(files, migs[st].all)
 	for _, m := range migs[st+1:] {
 		if !m.hasUpDown() {
-			return nil, fmt.Errorf("%w: version=%06d", ErrSequenceGap, m.Version)
+			return nil, m.errNoUpDown()
 		}
 		files = append(files, m.up)
 	}
@@ -109,7 +115,7 @@ func fileNamesToApply(migs []*Migration, current, target int) ([]string, error) 
 		files := make([]string, 0, t-c+1)
 		for _, m := range migs[c : t+1] {
 			if !m.hasUpDown() {
-				return nil, fmt.Errorf("%w: version=%06d", ErrSequenceGap, m.Version)
+				return nil, m.errNoUpDown()
 			}
 			files = append(files, m.up)
 		}
@@ -124,7 +130,7 @@ func fileNamesToApply(migs []*Migration, current, target int) ([]string, error) 
 	for i := c; i > t; i-- {
 		m := migs[i]
 		if !m.hasUpDown() {
-			return nil, fmt.Errorf("%w: version=%06d", ErrSequenceGap, m.Version)
+			return nil, m.errNoUpDown()
 		}
 		files = append(files, m.down)
 	}

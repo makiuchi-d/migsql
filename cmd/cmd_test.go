@@ -244,3 +244,11 @@ func TestOpenDumpFile(t *testing.T) {
 		t.Errorf("count = %d, wants 2", n)
 	}
 }
+
+func TestLoadNoDir(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "nonexistent")
+	_, err := testTool.load(&Flags{Dir: dir})
+	if err == nil || !strings.Contains(err.Error(), dir) {
+		t.Errorf("error must contain the directory: %v", err)
+	}
+}

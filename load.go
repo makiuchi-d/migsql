@@ -31,7 +31,7 @@ func parseFileName(name string) (ver int, title, kind string, ok bool) {
 // The ignore directives (d.IgnoreMarker()) are read from the down files.
 func Load(fsys fs.FS, d Dialect) (*Migrations, error) {
 	if d == nil {
-		return nil, errors.New("migsql: nil Dialect")
+		return nil, errors.New("nil Dialect")
 	}
 	ents, err := fs.ReadDir(fsys, ".")
 	if err != nil {
@@ -85,10 +85,10 @@ func Load(fsys fs.FS, d Dialect) (*Migrations, error) {
 	for _, ver := range slices.Sorted(maps.Keys(mm)) {
 		m := mm[ver]
 		if m.up == "" && m.down != "" {
-			return nil, fmt.Errorf("%w up.sql: %06d", ErrMissingFile, ver)
+			return nil, fmt.Errorf("%w: %s", ErrMissingFile, m.fileName("up"))
 		}
 		if m.up != "" && m.down == "" {
-			return nil, fmt.Errorf("%w down.sql: %06d", ErrMissingFile, ver)
+			return nil, fmt.Errorf("%w: %s", ErrMissingFile, m.fileName("down"))
 		}
 		m.ignores = make(map[string][]string)
 		if m.down != "" {
@@ -113,7 +113,7 @@ func readIgnores(igs map[string][]string, fsys fs.FS, name string, re *regexp.Re
 		for f := range strings.FieldsSeq(m[1]) {
 			tc := strings.Split(strings.TrimSuffix(f, ","), ".")
 			if len(tc) != 2 {
-				return fmt.Errorf("%w: %v", ErrInvalidFormat, strings.TrimSpace(m[0]))
+				return fmt.Errorf("%w: %v", ErrInvalidIgnore, strings.TrimSpace(m[0]))
 			}
 			igs[tc[0]] = append(igs[tc[0]], tc[1])
 		}

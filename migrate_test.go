@@ -81,7 +81,7 @@ func TestPlanMySQL(t *testing.T) {
 		})
 	}
 
-	if _, err := ms.Plan(t.Context(), dbempty, 15); !errors.Is(err, migsql.ErrNoMigration) {
+	if _, err := ms.Plan(t.Context(), dbempty, 15); !errors.Is(err, migsql.ErrVersionNotFound) {
 		t.Errorf("no target: %v", err)
 	}
 }
@@ -341,4 +341,30 @@ func TestMigratePG(t *testing.T) {
 	if sts[1].Migration.Version != 10 || sts[1].IsApplied() {
 		t.Errorf("000010 must not be applied: %+v", sts[1])
 	}
+}
+
+func TestMigrateExecError(t *testing.T) {
+	ms, err := migsql.Load(fstest.MapFS{
+		"000000_init.all.sql": {Data: []byte(`CREATE TABLE _migrations (id INTEGER NOT NULL PRIMARY KEY, applied DATETIME, title VARCHAR(255));
+INSERT INTO _migrations (id, applied, title) VALUES (0, now(), 'init');
+`)},
+		"000010_bad.up.sql": {Data: []byte(`INSERT INTO _migrations (id, applied, title) VALUES (10, now(), 'bad');
+SELECT *
+  FROM no_such_table;
+`)},
+		"000010_bad.down.sql": {Data: []byte("DELETE FROM _migrations WHERE id = 10;\n")},
+	}, migsql.MySQL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = ms.Migrate(t.Context(), openMySQL(t), migsql.Latest, nil)
+
+	var ee *migsql.ExecError
+	if !errors.As(err, &ee) {
+		t.Fatalf("must be an ExecError: %v", err)
+	}
+	if ee.File != "000010_bad.up.sql" || ee.Index != 2 || ee.Stmt != "SELECT *\n  FROM no_such_table" || ee.Err == nil {
+		t.Errorf("ExecError = %#v", ee)
+	}
+	t.Log(err)
 }

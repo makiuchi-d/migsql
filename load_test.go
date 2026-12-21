@@ -91,7 +91,7 @@ func TestLoadFail(t *testing.T) {
 		"mismatch":    ErrTitleMismatch,
 		"upmissing":   ErrMissingFile,
 		"downmissing": ErrMissingFile,
-		"invalidform": ErrInvalidFormat,
+		"invalidform": ErrInvalidIgnore,
 	}
 	for dir, exp := range tests {
 		t.Run(dir, func(t *testing.T) {
