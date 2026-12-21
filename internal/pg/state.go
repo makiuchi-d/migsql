@@ -41,9 +41,9 @@ func HasMigrationTable(ctx context.Context, q Querier) (bool, error) {
 	return ok, nil
 }
 
-// TakeSnapshot reads the tables, their records, the sequences and the
+// ReadState reads the tables, their records, the sequences and the
 // stored procedures of the current schema.
-func TakeSnapshot(ctx context.Context, q Querier) (*dbstate.Snapshot, error) {
+func ReadState(ctx context.Context, q Querier) (*dbstate.State, error) {
 	seqs, err := getSequences(ctx, q)
 	if err != nil {
 		return nil, err
@@ -53,19 +53,19 @@ func TakeSnapshot(ctx context.Context, q Querier) (*dbstate.Snapshot, error) {
 		return nil, err
 	}
 
-	ss := &dbstate.Snapshot{
+	st := &dbstate.State{
 		Records: make(map[string]*dbstate.Records, len(tbls)),
 	}
 	for _, s := range seqs {
-		ss.Objects = append(ss.Objects, s.object())
+		st.Objects = append(st.Objects, s.object())
 	}
 	for _, t := range tbls {
-		ss.Objects = append(ss.Objects, t)
+		st.Objects = append(st.Objects, t)
 		rec, err := getRecords(ctx, q, t.Name)
 		if err != nil {
 			return nil, fmt.Errorf("table %s: %w", t.Name, err)
 		}
-		ss.Records[t.Name] = rec
+		st.Records[t.Name] = rec
 	}
 
 	procs, err := getProcedures(ctx, q)
@@ -80,13 +80,13 @@ func TakeSnapshot(ctx context.Context, q Querier) (*dbstate.Snapshot, error) {
 			p.Deps = append(p.Deps, t.Ref())
 		}
 	}
-	ss.Objects = append(ss.Objects, procs...)
+	st.Objects = append(st.Objects, procs...)
 
-	ss.Objects, err = dbstate.SortObjects(ss.Objects)
+	st.Objects, err = dbstate.SortObjects(st.Objects)
 	if err != nil {
 		return nil, err
 	}
-	return ss, nil
+	return st, nil
 }
 
 // ---- sequences

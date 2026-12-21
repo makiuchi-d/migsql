@@ -119,6 +119,6 @@ func (s *session) migrate(ctx context.Context, ver int, logw io.Writer) error {
 	return nil
 }
 
-func (s *session) snapshot(ctx context.Context) (*dbstate.Snapshot, error) {
-	return s.ms.Dialect().TakeSnapshot(ctx, s.conn)
+func (s *session) state(ctx context.Context) (*dbstate.State, error) {
+	return s.ms.Dialect().ReadState(ctx, s.conn)
 }

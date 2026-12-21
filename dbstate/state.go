@@ -1,19 +1,19 @@
 // Package dbstate holds the state of a database schema in a dialect neutral
 // container, and compares and writes it out.
 //
-// All dialect knowledge is baked into strings when a Snapshot is taken:
-// Diff and Dump never know which database the Snapshot came from.
+// All dialect knowledge is baked into strings when a State is read:
+// Diff and Dump never know which database the State came from.
 package dbstate
 
 import (
 	"strings"
 )
 
-// Snapshot is the whole schema state at a migration point.
+// State is the whole state of a database: the schema objects and the records.
 //
 // Objects is sorted in a creatable order (dependencies first).
-// It is an invariant kept by whoever builds the Snapshot.
-type Snapshot struct {
+// It is an invariant kept by whoever builds the State.
+type State struct {
 	Objects []*Object
 	Records map[string]*Records // key: the Name of an Object of KindTable
 }

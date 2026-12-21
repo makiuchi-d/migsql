@@ -62,13 +62,13 @@ func execFiles(t *testing.T, db *sql.DB, d migsql.Dialect, dir string, files ...
 	}
 }
 
-func takeSnapshot(t *testing.T, db *sql.DB, d migsql.Dialect) *dbstate.Snapshot {
+func readState(t *testing.T, db *sql.DB, d migsql.Dialect) *dbstate.State {
 	t.Helper()
-	ss, err := d.TakeSnapshot(t.Context(), db)
+	st, err := d.ReadState(t.Context(), db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return ss
+	return st
 }
 
 // withoutApplied removes the timestamps of '_migrations.applied'
@@ -188,19 +188,19 @@ func TestSnapshotMySQL(t *testing.T) {
 		t.Fatal(err)
 	}
 	execFiles(t, db, d, dir, "000000_init.all.sql", "000010_create_users.up.sql")
-	ss10 := takeSnapshot(t, db, d)
+	st10 := readState(t, db, d)
 	execFiles(t, db, d, dir, "000020_alter_users.up.sql")
-	ss20 := takeSnapshot(t, db, d)
+	st20 := readState(t, db, d)
 	db.Close()
 
 	tests := []struct {
 		name string
 		ver  int
 		file string
-		exp  *dbstate.Snapshot
+		exp  *dbstate.State
 	}{
-		{"snapshot10", 10, "000010_create_users.all.sql", ss10},
-		{"snapshot20", migsql.Latest, "000020_alter_users.all.sql", ss20},
+		{"snapshot10", 10, "000010_create_users.all.sql", st10},
+		{"snapshot20", migsql.Latest, "000020_alter_users.all.sql", st20},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -220,8 +220,8 @@ func TestSnapshotMySQL(t *testing.T) {
 			}
 			defer db.Close()
 			execFiles(t, db, d, dir, test.file)
-			ss := takeSnapshot(t, db, d)
-			if diff := migsqltest.Diff(test.exp, ss, migsqltest.DiffOptions{Ignores: snapshotIgnores}); diff != "" {
+			st := readState(t, db, d)
+			if diff := migsqltest.Diff(test.exp, st, migsqltest.DiffOptions{Ignores: snapshotIgnores}); diff != "" {
 				t.Fatal("diff snapshot:\n" + diff)
 			}
 

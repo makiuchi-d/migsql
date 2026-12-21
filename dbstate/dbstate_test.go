@@ -49,7 +49,7 @@ func TestDump(t *testing.T) {
 	for i := range rows {
 		rows[i] = Row{string(rune('a' + i)), "NULL"}
 	}
-	ss := &Snapshot{
+	st := &State{
 		Objects: []*Object{
 			{Kind: KindTrigger, Name: "trg", Stmts: []string{"CREATE TRIGGER trg"}},
 			{Kind: KindSequence, Name: "seq", Stmts: []string{"CREATE SEQUENCE seq", "SELECT setval('seq', 3)"}},
@@ -97,7 +97,7 @@ CREATE TRIGGER trg;
 
 `
 	var b strings.Builder
-	if err := Dump(&b, ss); err != nil {
+	if err := Dump(&b, st); err != nil {
 		t.Fatal(err)
 	}
 	if d := cmp.Diff(exp, b.String()); d != "" {

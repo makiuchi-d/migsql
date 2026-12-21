@@ -113,7 +113,7 @@ func TestSnapshotPG(t *testing.T) {
 		t.Fatal(err)
 	}
 	execFiles(t, db, d, dir, "000000_init.all.sql", "000010_create.up.sql", "000020_insert.up.sql")
-	exp := takeSnapshot(t, db, d)
+	exp := readState(t, db, d)
 	db.Close()
 
 	ms := load(t, dir, d)
@@ -131,9 +131,9 @@ func TestSnapshotPG(t *testing.T) {
 		t.Fatal(err)
 	}
 	execFiles(t, db, d, dir, file)
-	ss := takeSnapshot(t, db, d)
+	st := readState(t, db, d)
 	db.Close()
-	if diff := migsqltest.Diff(exp, ss, migsqltest.DiffOptions{Ignores: snapshotIgnores}); diff != "" {
+	if diff := migsqltest.Diff(exp, st, migsqltest.DiffOptions{Ignores: snapshotIgnores}); diff != "" {
 		t.Fatal("diff snapshot:\n" + diff)
 	}
 

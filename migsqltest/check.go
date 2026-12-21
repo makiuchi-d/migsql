@@ -38,7 +38,7 @@ func Check(ctx context.Context, ms *migsql.Migrations, ver int, openDB OpenFunc,
 	if err := s.migrate(ctx, prev, logw); err != nil {
 		return "", err
 	}
-	ss1, err := s.snapshot(ctx)
+	stBase, err := s.state(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -47,10 +47,10 @@ func Check(ctx context.Context, ms *migsql.Migrations, ver int, openDB OpenFunc,
 	if err := s.apply(ctx, up, logw); err != nil {
 		return "", err
 	}
-	all, hasSnapshot := mig.SnapshotFile()
-	var ss2 *dbstate.Snapshot
-	if hasSnapshot {
-		ss2, err = s.snapshot(ctx)
+	all, hasSS := mig.SnapshotFile()
+	var stUp *dbstate.State
+	if hasSS {
+		stUp, err = s.state(ctx)
 		if err != nil {
 			return "", err
 		}
@@ -58,17 +58,17 @@ func Check(ctx context.Context, ms *migsql.Migrations, ver int, openDB OpenFunc,
 	if err := s.apply(ctx, down, logw); err != nil {
 		return "", err
 	}
-	ss3, err := s.snapshot(ctx)
+	stUpDown, err := s.state(ctx)
 	if err != nil {
 		return "", err
 	}
 	info(logw, "checking...")
-	if diff := Diff(ss1, ss3, DiffOptions{Ignores: mig.Ignores()}); diff != "" {
+	if diff := Diff(stBase, stUpDown, DiffOptions{Ignores: mig.Ignores()}); diff != "" {
 		return strings.TrimSuffix(diff, "\n"), nil
 	}
 	info(logw, "ok")
 
-	if !hasSnapshot {
+	if !hasSS {
 		return "", nil
 	}
 
@@ -83,12 +83,12 @@ func Check(ctx context.Context, ms *migsql.Migrations, ver int, openDB OpenFunc,
 	if err := s2.apply(ctx, all, logw); err != nil {
 		return "", err
 	}
-	ss4, err := s2.snapshot(ctx)
+	stAll, err := s2.state(ctx)
 	if err != nil {
 		return "", err
 	}
 	info(logw, "checking...")
-	if diff := Diff(ss2, ss4, DiffOptions{Ignores: snapshotIgnores}); diff != "" {
+	if diff := Diff(stUp, stAll, DiffOptions{Ignores: snapshotIgnores}); diff != "" {
 		return strings.TrimSuffix(diff, "\n"), nil
 	}
 	info(logw, "ok")

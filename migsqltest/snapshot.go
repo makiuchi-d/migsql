@@ -31,9 +31,9 @@ func Snapshot(ctx context.Context, ms *migsql.Migrations, ver int, openDB OpenFu
 	if err := s.apply(ctx, up, logw); err != nil {
 		return err
 	}
-	ss, err := s.snapshot(ctx)
+	st, err := s.state(ctx)
 	if err != nil {
 		return err
 	}
-	return dbstate.Dump(out, ss)
+	return dbstate.Dump(out, st)
 }

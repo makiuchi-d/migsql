@@ -51,8 +51,8 @@ type Dialect interface {
 	// HasMigrationTable reports whether the current database (schema) has
 	// the '_migrations' table.
 	HasMigrationTable(ctx context.Context, q Querier) (bool, error)
-	// TakeSnapshot reads the state of the current database (schema).
-	TakeSnapshot(ctx context.Context, q Querier) (*dbstate.Snapshot, error)
+	// ReadState reads the state of the current database (schema).
+	ReadState(ctx context.Context, q Querier) (*dbstate.State, error)
 	// IgnoreMarker returns the marker of the ignore directives in the down
 	// migration files, such as "migy:ignore".
 	IgnoreMarker() string
@@ -79,8 +79,8 @@ func (mysqlDialect) HasMigrationTable(ctx context.Context, q Querier) (bool, err
 	return mysql.HasMigrationTable(ctx, q)
 }
 
-func (mysqlDialect) TakeSnapshot(ctx context.Context, q Querier) (*dbstate.Snapshot, error) {
-	return mysql.TakeSnapshot(ctx, q)
+func (mysqlDialect) ReadState(ctx context.Context, q Querier) (*dbstate.State, error) {
+	return mysql.ReadState(ctx, q)
 }
 
 func (mysqlDialect) IgnoreMarker() string { return "migy:ignore" }
@@ -95,8 +95,8 @@ func (postgresDialect) HasMigrationTable(ctx context.Context, q Querier) (bool, 
 	return pg.HasMigrationTable(ctx, q)
 }
 
-func (postgresDialect) TakeSnapshot(ctx context.Context, q Querier) (*dbstate.Snapshot, error) {
-	return pg.TakeSnapshot(ctx, q)
+func (postgresDialect) ReadState(ctx context.Context, q Querier) (*dbstate.State, error) {
+	return pg.ReadState(ctx, q)
 }
 
 func (postgresDialect) IgnoreMarker() string { return "pigy:ignore" }

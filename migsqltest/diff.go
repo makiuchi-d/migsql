@@ -16,13 +16,13 @@ type DiffOptions struct {
 	Ignores map[string][]string // table name -> column names to ignore ("*" for all)
 }
 
-// Diff compares two snapshots and returns the differences in a human readable
+// Diff compares two states and returns the differences in a human readable
 // form, or "" when they are the same.
 //
 // Objects are matched by (dbstate.Kind, Name) and their Stmts are compared line by
 // line. dbstate.Records are compared only for the tables whose Stmts are the same.
 // Deps, the text metadata and the order of Objects are not compared.
-func Diff(before, after *dbstate.Snapshot, opt DiffOptions) string {
+func Diff(before, after *dbstate.State, opt DiffOptions) string {
 	var sb strings.Builder
 
 	bobjs := make(map[dbstate.Ref]*dbstate.Object, len(before.Objects))
