@@ -104,6 +104,11 @@ func (ms *Migrations) Backward() iter.Seq[*Migration] {
 	}
 }
 
+// Last returns the latest migration.
+func (ms *Migrations) Last() *Migration {
+	return ms.list[len(ms.list)-1]
+}
+
 // Find returns the migration of the number.
 func (ms *Migrations) Find(num int) (*Migration, bool) {
 	i, ok := ms.index(num)

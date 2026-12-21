@@ -253,8 +253,9 @@ func TestStatusMySQL(t *testing.T) {
 		q   migsql.Querier
 		exp []result
 	}{
-		"nil":   {nil, notApplied},
-		"empty": {dbempty, notApplied},
+		"nil":       {nil, notApplied},
+		"typed nil": {(*sql.DB)(nil), notApplied},
+		"empty":     {dbempty, notApplied},
 		"30": {db30, []result{
 			{0, "init", "2025-09-07 19:07:50", ""},
 			{10, "first", "2025-09-07 19:07:50", "firstdb"},

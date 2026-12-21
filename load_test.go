@@ -21,6 +21,9 @@ func TestLoad(t *testing.T) {
 	if ms.Dialect() != MySQL {
 		t.Error("Dialect() is not the given dialect")
 	}
+	if n := ms.Last().Number; n != 4 {
+		t.Errorf("Last().Number = %d wants 4", n)
+	}
 
 	type file struct {
 		Name   string

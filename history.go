@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"iter"
+	"reflect"
 	"time"
 )
 
@@ -26,11 +27,11 @@ func (s Status) IsApplied() bool {
 
 // Status returns the status of each migration, from the oldest to the latest.
 //
-// If q is nil, the database is not read and every migration is not applied.
-// Note that a nil *sql.DB in a Querier is not nil.
+// If q is nil (including a nil *sql.DB), the database is not read and every
+// migration is not applied.
 func (ms *Migrations) Status(ctx context.Context, q Querier) ([]Status, error) {
 	var hists []history
-	if q != nil {
+	if !isNil(q) {
 		ok, err := ms.d.HasMigrationTable(ctx, q)
 		if err != nil {
 			return nil, err
@@ -166,4 +167,18 @@ func buildStatus(migs []*Migration, hists []history) iter.Seq[Status] {
 			}
 		}
 	}
+}
+
+// isNil reports whether v is nil or holds a nil pointer, such as a nil
+// *sql.DB in a Querier.
+func isNil(v any) bool {
+	if v == nil {
+		return true
+	}
+	rv := reflect.ValueOf(v)
+	switch rv.Kind() {
+	case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Func, reflect.Chan, reflect.Interface:
+		return rv.IsNil()
+	}
+	return false
 }

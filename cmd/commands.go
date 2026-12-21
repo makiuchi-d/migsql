@@ -218,11 +218,7 @@ func (t *Tool) Status(ctx context.Context, f *Flags, db *sql.DB) error {
 	if err != nil {
 		return err
 	}
-	var q migsql.Querier
-	if db != nil { // a nil *sql.DB in an interface is not nil
-		q = db
-	}
-	sts, err := ms.Status(ctx, q)
+	sts, err := ms.Status(ctx, db)
 	if err != nil {
 		return err
 	}
