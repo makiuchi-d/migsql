@@ -47,19 +47,19 @@ func TestDiff(t *testing.T) {
 			modify: func(st *dbstate.State) {
 				st.Objects = append(st.Objects, &dbstate.Object{Kind: dbstate.KindView, Name: "v"})
 			},
-			exp: "unexpected view \"v\" found\n",
+			exp: "unexpected view \"v\" found",
 		},
 		"missing": {
 			modify: func(st *dbstate.State) {
 				st.Objects = st.Objects[1:]
 			},
-			exp: "missing sequence \"s\"\n",
+			exp: "missing sequence \"s\"",
 		},
 		"same name, different kind": {
 			modify: func(st *dbstate.State) {
 				st.Objects[0].Kind = dbstate.KindTable
 			},
-			exp: "unexpected table \"s\" found\nmissing sequence \"s\"\n",
+			exp: "unexpected table \"s\" found\nmissing sequence \"s\"",
 		},
 		"stmts differ": {
 			modify: func(st *dbstate.State) {
@@ -75,7 +75,7 @@ func TestDiff(t *testing.T) {
 				"-  f int\n" +
 				"+  f text\n" +
 				" )\n" +
-				"+ALTER TABLE t1 AUTO_INCREMENT = 2\n",
+				"+ALTER TABLE t1 AUTO_INCREMENT = 2",
 		},
 		"records differ": {
 			modify: func(st *dbstate.State) {
@@ -86,7 +86,7 @@ func TestDiff(t *testing.T) {
 				" (1, 'a')\n" +
 				"-(2, 'b')\n" +
 				"+(2, 'B')\n" +
-				" (3, 'c')\n",
+				" (3, 'c')",
 		},
 		"ignored column": {
 			modify: func(st *dbstate.State) {
@@ -110,7 +110,7 @@ func TestDiff(t *testing.T) {
 				" (1, 'a')\n" +
 				"-(2, 'b')\n" +
 				"+(2, 'B')\n" +
-				" (3, 'c')\n",
+				" (3, 'c')",
 		},
 	}
 
@@ -119,9 +119,30 @@ func TestDiff(t *testing.T) {
 			after := base()
 			test.modify(after)
 			diff := Diff(base(), after, test.opt)
-			if d := cmp.Diff(test.exp, diff); d != "" {
+			if d := cmp.Diff(test.exp, diff.String()); d != "" {
 				t.Error(d)
 			}
 		})
+	}
+}
+
+func TestDiffTypes(t *testing.T) {
+	before := &dbstate.State{
+		Objects: []*dbstate.Object{table("t1", "CREATE TABLE t1 (a int)"), table("t2", "CREATE TABLE t2 (a int)"), table("t3", "CREATE TABLE t3 (a int)")},
+		Records: map[string]*dbstate.Records{"t2": {Columns: []string{"a"}, Rows: []dbstate.Row{{"1"}}}},
+	}
+	after := &dbstate.State{
+		Objects: []*dbstate.Object{table("t1", "CREATE TABLE t1 (a text)"), table("t2", "CREATE TABLE t2 (a int)"), table("t4", "CREATE TABLE t4 (a int)")},
+		Records: map[string]*dbstate.Records{"t2": {Columns: []string{"a"}, Rows: []dbstate.Row{{"2"}}}},
+	}
+	ref := func(name string) dbstate.Ref { return dbstate.Ref{Kind: dbstate.KindTable, Name: name} }
+	exp := Differences{
+		{Type: DiffChanged, Ref: ref("t1"), Text: "-CREATE TABLE t1 (a int)\n+CREATE TABLE t1 (a text)"},
+		{Type: DiffRecordsChanged, Ref: ref("t2"), Text: "-(1)\n+(2)"},
+		{Type: DiffUnexpected, Ref: ref("t4")},
+		{Type: DiffMissing, Ref: ref("t3")},
+	}
+	if d := cmp.Diff(exp, Diff(before, after, DiffOptions{})); d != "" {
+		t.Error(d)
 	}
 }

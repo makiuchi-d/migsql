@@ -58,7 +58,7 @@ func TestCheckPG(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if d := cmp.Diff(test.diff, diff); d != "" {
+			if d := cmp.Diff(test.diff, diff.String()); d != "" {
 				t.Error(d)
 			}
 		})
@@ -93,7 +93,7 @@ func TestCheckPGSnapshotDiffers(t *testing.T) {
 		" ('a', NULL)\n" +
 		"-('b', 2)\n" +
 		"+('b', 3)"
-	if d := cmp.Diff(exp, diff); d != "" {
+	if d := cmp.Diff(exp, diff.String()); d != "" {
 		t.Error(d)
 	}
 }
@@ -133,8 +133,8 @@ func TestSnapshotPG(t *testing.T) {
 	execFiles(t, db, d, dir, file)
 	st := readState(t, db, d)
 	db.Close()
-	if diff := migsqltest.Diff(exp, st, migsqltest.DiffOptions{Ignores: snapshotIgnores}); diff != "" {
-		t.Fatal("diff snapshot:\n" + diff)
+	if diff := migsqltest.Diff(exp, st, migsqltest.DiffOptions{Ignores: snapshotIgnores}); diff != nil {
+		t.Fatalf("diff snapshot:\n%v", diff)
 	}
 
 	// the same state always gives the same file

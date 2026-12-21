@@ -148,7 +148,7 @@ func TestCheckMySQL(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if d := cmp.Diff(test.diff, diff); d != "" {
+			if d := cmp.Diff(test.diff, diff.String()); d != "" {
 				t.Error(d)
 			}
 		})
@@ -221,8 +221,8 @@ func TestSnapshotMySQL(t *testing.T) {
 			defer db.Close()
 			execFiles(t, db, d, dir, test.file)
 			st := readState(t, db, d)
-			if diff := migsqltest.Diff(test.exp, st, migsqltest.DiffOptions{Ignores: snapshotIgnores}); diff != "" {
-				t.Fatal("diff snapshot:\n" + diff)
+			if diff := migsqltest.Diff(test.exp, st, migsqltest.DiffOptions{Ignores: snapshotIgnores}); diff != nil {
+				t.Fatalf("diff snapshot:\n%v", diff)
 			}
 
 			// the same state always gives the same file,
@@ -253,7 +253,7 @@ func TestCheckOpenFunc(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if diff != "" {
+	if diff != nil {
 		t.Fatal(diff)
 	}
 	if len(dbs) != 2 {

@@ -104,7 +104,7 @@ func (t *Tool) Check(ctx context.Context, f *Flags) error {
 	if err != nil {
 		return err
 	}
-	if diff != "" {
+	if len(diff) > 0 {
 		fmt.Println(diff)
 		fmt.Println("check failed")
 		return ExitError(1)
