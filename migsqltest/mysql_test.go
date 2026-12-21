@@ -50,7 +50,7 @@ func execFiles(t *testing.T, db *sql.DB, d migsql.Dialect, dir string, files ...
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	for _, f := range files {
 		b, err := os.ReadFile(filepath.Join(dir, f))
 		if err != nil {
@@ -196,7 +196,7 @@ func TestSnapshotMySQL(t *testing.T) {
 	st10 := readState(t, db, d)
 	execFiles(t, db, d, dir, "000020_alter_users.up.sql")
 	st20 := readState(t, db, d)
-	db.Close()
+	_ = db.Close()
 
 	tests := []struct {
 		name string
@@ -223,7 +223,7 @@ func TestSnapshotMySQL(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 			execFiles(t, db, d, dir, test.file)
 			st := readState(t, db, d)
 			if diff := migsqltest.Diff(test.exp, st, migsqltest.DiffOptions{Ignores: snapshotIgnores}); diff != nil {

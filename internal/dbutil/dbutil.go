@@ -18,7 +18,7 @@ func Each(ctx context.Context, q Querier, query string, args []any, fn func(*sql
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		if err := fn(rows); err != nil {
 			return err
@@ -34,7 +34,7 @@ func Row(ctx context.Context, q Querier, query string, args []any, dest ...any) 
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	if !rows.Next() {
 		if err := rows.Err(); err != nil {
 			return err

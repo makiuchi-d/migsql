@@ -56,7 +56,7 @@ func (s *Server) Open(ctx context.Context) (*sql.DB, error) {
 		"CREATE SCHEMA public",
 	} {
 		if _, err := db.ExecContext(ctx, q); err != nil {
-			db.Close()
+			_ = db.Close()
 			return nil, err
 		}
 	}

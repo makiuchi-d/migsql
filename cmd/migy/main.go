@@ -122,7 +122,7 @@ comparing the migration directory with the database or dump file.`,
 			if db == nil {
 				return errors.New("data source or dump file is required")
 			}
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 			return tool.List(c.Context(), &flags, db)
 		},
 	}
@@ -141,7 +141,7 @@ and summarizes their current status.`,
 				return err
 			}
 			if db != nil {
-				defer db.Close()
+				defer func() { _ = db.Close() }()
 			}
 			return tool.Status(c.Context(), &flags, db)
 		},
@@ -160,7 +160,7 @@ This command requires a live database connection.`,
 			if err != nil {
 				return err
 			}
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 			return tool.Apply(c.Context(), &flags, db, applyYes)
 		},
 	}

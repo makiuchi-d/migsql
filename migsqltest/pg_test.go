@@ -19,7 +19,7 @@ var pgServer = temppg.New()
 
 func TestMain(m *testing.M) {
 	code := m.Run()
-	pgServer.Close()
+	_ = pgServer.Close()
 	os.Exit(code)
 }
 
@@ -114,7 +114,7 @@ func TestSnapshotPG(t *testing.T) {
 	}
 	execFiles(t, db, d, dir, "000000_init.all.sql", "000010_create.up.sql", "000020_insert.up.sql")
 	exp := readState(t, db, d)
-	db.Close()
+	_ = db.Close()
 
 	ms := load(t, dir, d)
 	var buf bytes.Buffer
@@ -132,7 +132,7 @@ func TestSnapshotPG(t *testing.T) {
 	}
 	execFiles(t, db, d, dir, file)
 	st := readState(t, db, d)
-	db.Close()
+	_ = db.Close()
 	if diff := migsqltest.Diff(exp, st, migsqltest.DiffOptions{Ignores: snapshotIgnores}); diff != nil {
 		t.Fatalf("diff snapshot:\n%v", diff)
 	}

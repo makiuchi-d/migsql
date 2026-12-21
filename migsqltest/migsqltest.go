@@ -39,7 +39,7 @@ type OpenFunc func(ctx context.Context) (*sql.DB, error)
 // info writes the progress to logw, if not nil.
 func info(logw io.Writer, a ...any) {
 	if logw != nil {
-		fmt.Fprintln(logw, a...)
+		_, _ = fmt.Fprintln(logw, a...)
 	}
 }
 
@@ -82,15 +82,15 @@ func open(ctx context.Context, ms *migsql.Migrations, openDB OpenFunc) (*session
 	}
 	conn, err := db.Conn(ctx)
 	if err != nil {
-		db.Close()
+		_ = db.Close()
 		return nil, err
 	}
 	return &session{ms: ms, db: db, conn: conn}, nil
 }
 
 func (s *session) Close() {
-	s.conn.Close()
-	s.db.Close()
+	_ = s.conn.Close()
+	_ = s.db.Close()
 }
 
 // apply executes the file. The progress is written to logw, if not nil.

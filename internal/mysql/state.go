@@ -373,7 +373,7 @@ func primaryKey(ctx context.Context, q Querier, table string) ([]string, error) 
 		}
 		seq, err := strconv.Atoi(v[1].String)
 		if err != nil {
-			return fmt.Errorf("Seq_in_index: %w", err)
+			return fmt.Errorf("parse Seq_in_index: %w", err)
 		}
 		keys = append(keys, keyColumn{Column: v[0].String, Seq: seq})
 		return nil

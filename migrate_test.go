@@ -31,7 +31,7 @@ func openMySQL(t *testing.T) *sql.DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
+	t.Cleanup(func() { _ = db.Close() })
 	return db
 }
 
@@ -160,7 +160,7 @@ func TestMigrateConnOrTx(t *testing.T) {
 	if err := conn.PingContext(t.Context()); err != nil {
 		t.Fatalf("conn is closed: %v", err)
 	}
-	conn.Close()
+	_ = conn.Close()
 
 	tx, err := db.BeginTx(t.Context(), nil)
 	if err != nil {
@@ -292,12 +292,12 @@ func TestStatusMySQL(t *testing.T) {
 
 func TestMigratePG(t *testing.T) {
 	srv := temppg.New()
-	defer srv.Close()
+	defer func() { _ = srv.Close() }()
 	db, err := srv.Open(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	ms := load(t, filepath.Join("testdata", "pg", "apply"), migsql.Postgres)
 	files, err := ms.Plan(t.Context(), db, migsql.Latest)

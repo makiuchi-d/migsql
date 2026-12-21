@@ -30,12 +30,12 @@ func (t *Tool) Init(f *Flags) error {
 	if !f.Force {
 		flag |= os.O_EXCL
 	}
-	fmt.Fprintln(f.Out(), "writing:", path)
+	_, _ = fmt.Fprintln(f.Out(), "writing:", path)
 	file, err := os.OpenFile(path, flag, 0666)
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	_, err = fmt.Fprint(file, t.signature(), "\n\n", t.InitSQL)
 	return err
@@ -85,12 +85,12 @@ func writeTemplate(f *Flags, name, tmpl string, data any) error {
 		return err
 	}
 	path := filepath.Join(f.Dir, name)
-	fmt.Fprintln(f.Out(), "writing:", path)
+	_, _ = fmt.Fprintln(f.Out(), "writing:", path)
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|os.O_EXCL, 0666)
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	return tm.Execute(file, data)
 }
 
@@ -148,7 +148,7 @@ func (t *Tool) CheckFrom(ctx context.Context, f *Flags, from int) error {
 		args = append(args, "-q")
 	}
 	for _, ver := range vers {
-		fmt.Fprintf(f.Out(), "==== check %06d\n", ver)
+		_, _ = fmt.Fprintf(f.Out(), "==== check %06d\n", ver)
 		args[2] = strconv.Itoa(ver)
 		c := exec.CommandContext(ctx, os.Args[0], args...)
 		c.Stdout = os.Stdout
@@ -192,7 +192,7 @@ func (t *Tool) Snapshot(ctx context.Context, f *Flags) error {
 	if err := migsqltest.Snapshot(ctx, ms, mig.Version, t.OpenTemp, &buf, f.Out()); err != nil {
 		return err
 	}
-	fmt.Fprintln(f.Out(), "writing:", path)
+	_, _ = fmt.Fprintln(f.Out(), "writing:", path)
 	return os.WriteFile(path, buf.Bytes(), 0666)
 }
 
@@ -268,7 +268,7 @@ func (t *Tool) Apply(ctx context.Context, f *Flags, db *sql.DB, yes bool) error 
 	}
 	out := f.Out()
 	if len(files) == 0 {
-		fmt.Fprintln(out, "Nothing to do.")
+		_, _ = fmt.Fprintln(out, "Nothing to do.")
 		return nil
 	}
 	if !yes {
@@ -286,7 +286,7 @@ func (t *Tool) Apply(ctx context.Context, f *Flags, db *sql.DB, yes bool) error 
 		}
 	}
 	return ms.Migrate(ctx, db, f.Target, func(file string) {
-		fmt.Fprintln(out, "applying:", file)
+		_, _ = fmt.Fprintln(out, "applying:", file)
 	})
 }
 
@@ -302,13 +302,13 @@ func (t *Tool) OpenDumpFile(ctx context.Context, path string) (*sql.DB, error) {
 	}
 	conn, err := db.Conn(ctx)
 	if err != nil {
-		db.Close()
+		_ = db.Close()
 		return nil, err
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	for s := range t.Dialect.Statements(input) {
 		if _, err := conn.ExecContext(ctx, s); err != nil {
-			db.Close()
+			_ = db.Close()
 			return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 		}
 	}

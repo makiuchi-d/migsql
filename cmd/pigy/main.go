@@ -127,7 +127,7 @@ The database is connected when any of -d, -h, -p and -U is given.`,
 			if db == nil {
 				return errors.New("data source or dump file is required")
 			}
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 			return tool.List(c.Context(), &flags, db)
 		},
 	}
@@ -147,7 +147,7 @@ The database is connected when any of -d, -h, -p and -U is given.`,
 				return err
 			}
 			if db != nil {
-				defer db.Close()
+				defer func() { _ = db.Close() }()
 			}
 			return tool.Status(c.Context(), &flags, db)
 		},
@@ -169,7 +169,7 @@ and the password file (~/.pgpass) as libpq does.`,
 			if err != nil {
 				return err
 			}
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 			return tool.Apply(c.Context(), &flags, db, applyYes)
 		},
 	}
