@@ -27,7 +27,7 @@ func TestCheckPG(t *testing.T) {
 	dir := filepath.Join("testdata", "pg", "check")
 	tests := map[string]struct {
 		dir  string
-		num  int
+		ver  int
 		diff string
 	}{
 		"success-create": {"success", 10, ""},
@@ -54,7 +54,7 @@ func TestCheckPG(t *testing.T) {
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
 			ms := load(t, filepath.Join(dir, test.dir), migsql.Postgres)
-			diff, err := migsqltest.Check(t.Context(), ms, test.num, pgServer.Open, nil)
+			diff, err := migsqltest.Check(t.Context(), ms, test.ver, pgServer.Open, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

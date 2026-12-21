@@ -87,7 +87,7 @@ func TestCheckMySQL(t *testing.T) {
 	dir := filepath.Join("testdata", "mysql", "check")
 	tests := map[string]struct {
 		dir  string
-		num  int
+		ver  int
 		diff string
 	}{
 		"success-create":     {"success", 10, ""},
@@ -144,7 +144,7 @@ func TestCheckMySQL(t *testing.T) {
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
 			ms := load(t, filepath.Join(dir, test.dir), migsql.MySQL)
-			diff, err := migsqltest.Check(t.Context(), ms, test.num, tempmysql.Open, nil)
+			diff, err := migsqltest.Check(t.Context(), ms, test.ver, tempmysql.Open, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -161,9 +161,9 @@ func TestCheckFail(t *testing.T) {
 		"no migration": 15,
 		"no previous":  0,
 	}
-	for name, num := range tests {
+	for name, ver := range tests {
 		t.Run(name, func(t *testing.T) {
-			_, err := migsqltest.Check(t.Context(), ms, num, tempmysql.Open, nil)
+			_, err := migsqltest.Check(t.Context(), ms, ver, tempmysql.Open, nil)
 			if err == nil {
 				t.Fatal("must be an error")
 			}
@@ -195,7 +195,7 @@ func TestSnapshotMySQL(t *testing.T) {
 
 	tests := []struct {
 		name string
-		num  int
+		ver  int
 		file string
 		exp  *dbstate.Snapshot
 	}{
@@ -207,7 +207,7 @@ func TestSnapshotMySQL(t *testing.T) {
 			ms := load(t, dir, d)
 
 			var buf bytes.Buffer
-			if err := migsqltest.Snapshot(t.Context(), ms, test.num, tempmysql.Open, &buf, nil); err != nil {
+			if err := migsqltest.Snapshot(t.Context(), ms, test.ver, tempmysql.Open, &buf, nil); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.WriteFile(filepath.Join(dir, test.file), buf.Bytes(), 0666); err != nil {
@@ -226,10 +226,10 @@ func TestSnapshotMySQL(t *testing.T) {
 			}
 
 			// the same state always gives the same file,
-			// even if the snapshot of the number exists now.
+			// even if the snapshot of the version exists now.
 			ms = load(t, dir, d)
 			var buf2 bytes.Buffer
-			if err := migsqltest.Snapshot(t.Context(), ms, test.num, tempmysql.Open, &buf2, nil); err != nil {
+			if err := migsqltest.Snapshot(t.Context(), ms, test.ver, tempmysql.Open, &buf2, nil); err != nil {
 				t.Fatal(err)
 			}
 			if !bytes.Equal(withoutApplied(buf.Bytes()), withoutApplied(buf2.Bytes())) {

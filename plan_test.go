@@ -9,8 +9,8 @@ import (
 )
 
 // mig makes a migration with the files.
-func mig(num int, title string, updown, snapshot bool) *Migration {
-	m := &Migration{Number: num, Title: title}
+func mig(ver int, title string, updown, snapshot bool) *Migration {
+	m := &Migration{Version: ver, Title: title}
 	if updown {
 		m.up = m.fileName("up")
 		m.down = m.fileName("down")
@@ -104,7 +104,7 @@ func TestBuildStatus(t *testing.T) {
 	exp := []Status{
 		{Migration: m0, Applied: tm},
 		{Migration: m10, Applied: tm, DBTitle: "first-db"},
-		{Migration: &Migration{Number: 20, Title: "second"}, Applied: tm},
+		{Migration: &Migration{Version: 20, Title: "second"}, Applied: tm},
 		{Migration: m30},
 	}
 	if d := cmp.Diff(exp, sts, cmp.AllowUnexported(Migration{})); d != "" {

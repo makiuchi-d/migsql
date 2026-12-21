@@ -77,7 +77,7 @@ the corresponding rollback, ensuring changes can be reversed.`,
 			return tool.Create(&flags, title(args))
 		},
 	}
-	flags.AddFlagNumber(cmdCreate)
+	flags.AddFlagTarget(cmdCreate)
 
 	cmdCheck := &cobra.Command{
 		Use:   "check [flags]",
@@ -92,8 +92,8 @@ using the down migration to verify that no differences remain.`,
 			return tool.Check(c.Context(), &flags)
 		},
 	}
-	flags.AddFlagNumber(cmdCheck)
-	cmd.NumVarP(cmdCheck.Flags(), &checkFrom, "from", "", "n", "check each migration from this to --number")
+	flags.AddFlagTarget(cmdCheck)
+	cmd.VerVarP(cmdCheck.Flags(), &checkFrom, "from", "", "n", "check each migration from this to --target")
 
 	cmdSnapshot := &cobra.Command{
 		Use:   "snapshot",
@@ -104,13 +104,13 @@ that reproduces the database state at that point.`,
 			return tool.Snapshot(c.Context(), &flags)
 		},
 	}
-	flags.AddFlagNumber(cmdSnapshot)
+	flags.AddFlagTarget(cmdSnapshot)
 	flags.AddFlagForce(cmdSnapshot)
 
 	cmdList := &cobra.Command{
 		Use:   "list [flags] [DUMP_FILE | --host HOST DB_NAME | --dsn DSN]",
 		Short: "List migration files needed to reach the target state",
-		Long: `Lists migration files needed to reach the target migration number by
+		Long: `Lists migration files needed to reach the target migration version by
 comparing the migration directory with the database or dump file.`,
 		RunE: func(c *cobra.Command, args []string) error {
 			db, err := openDBOrDumpFile(c.Context(), args)
@@ -124,7 +124,7 @@ comparing the migration directory with the database or dump file.`,
 			return tool.List(c.Context(), &flags, db)
 		},
 	}
-	flags.AddFlagNumber(cmdList)
+	flags.AddFlagTarget(cmdList)
 	addFlagsForDB(cmdList)
 
 	cmdStatus := &cobra.Command{
@@ -151,7 +151,7 @@ and summarizes their current status.`,
 		Short: "Apply migration files to reach the target database state",
 		Long: `Apply migration files to the target database in order.
 Continues from the last applied migration and moves forward or backward
-to match the target migration number.
+to match the target migration version.
 This command requires a live database connection.`,
 		RunE: func(c *cobra.Command, args []string) error {
 			db, err := openDB(args)
@@ -162,7 +162,7 @@ This command requires a live database connection.`,
 			return tool.Apply(c.Context(), &flags, db, applyYes)
 		},
 	}
-	flags.AddFlagNumber(cmdApply)
+	flags.AddFlagTarget(cmdApply)
 	addFlagsForDB(cmdApply)
 	cmdApply.Flags().BoolVarP(&applyYes, "yes", "y", false, `assume "yes" as answer to all prompts`)
 

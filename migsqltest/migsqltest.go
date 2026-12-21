@@ -43,23 +43,23 @@ func info(logw io.Writer, a ...any) {
 	}
 }
 
-// target returns the migration of num (Latest for the latest) and the number
+// target returns the migration of ver (Latest for the latest) and the version
 // of the migration just before it.
-func target(ms *migsql.Migrations, num int) (*migsql.Migration, int, error) {
+func target(ms *migsql.Migrations, ver int) (*migsql.Migration, int, error) {
 	var mig *migsql.Migration
 	for m := range ms.Backward() {
 		if mig != nil {
 			if _, ok := mig.UpFile(); !ok {
-				return nil, 0, fmt.Errorf("no up/down migration: number=%06d", mig.Number)
+				return nil, 0, fmt.Errorf("no up/down migration: version=%06d", mig.Version)
 			}
-			return mig, m.Number, nil
+			return mig, m.Version, nil
 		}
-		if num == migsql.Latest || m.Number == num {
+		if ver == migsql.Latest || m.Version == ver {
 			mig = m
 		}
 	}
 	if mig == nil {
-		return nil, 0, fmt.Errorf("%w: number=%06d", migsql.ErrNoMigration, num)
+		return nil, 0, fmt.Errorf("%w: version=%06d", migsql.ErrNoMigration, ver)
 	}
 	return nil, 0, errors.New("no migration to process")
 }
@@ -104,10 +104,10 @@ func (s *session) apply(ctx context.Context, file string, logw io.Writer) error 
 	return nil
 }
 
-// migrate restores the state of num on the empty database.
+// migrate restores the state of ver on the empty database.
 // The progress is written to logw, if not nil.
-func (s *session) migrate(ctx context.Context, num int, logw io.Writer) error {
-	files, err := s.ms.Plan(ctx, s.conn, num)
+func (s *session) migrate(ctx context.Context, ver int, logw io.Writer) error {
+	files, err := s.ms.Plan(ctx, s.conn, ver)
 	if err != nil {
 		return err
 	}

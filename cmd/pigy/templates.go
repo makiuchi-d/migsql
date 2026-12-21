@@ -23,11 +23,11 @@ END
 $$;
 `
 
-const upTemplate = `INSERT INTO _migrations (id, title, applied) VALUES ({{.Number}}, '{{.Title}}', now());
+const upTemplate = `INSERT INTO _migrations (id, title, applied) VALUES ({{.Version}}, '{{.Title}}', now());
 -- Write your forward migration SQL statements below.
 `
 
-const downTemplate = `CALL _migration_exists({{.Number}});
-DELETE FROM _migrations WHERE id = {{.Number}};
+const downTemplate = `CALL _migration_exists({{.Version}});
+DELETE FROM _migrations WHERE id = {{.Version}};
 -- Write your rollback SQL statements below.
 `

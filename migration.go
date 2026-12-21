@@ -8,16 +8,16 @@ import (
 	"slices"
 )
 
-// Latest is the target number meaning the latest migration.
+// Latest is the target version meaning the latest migration.
 const Latest = -1
 
 var (
-	ErrNoMigration     = errors.New("no migration found")
-	ErrDuplicateNumber = errors.New("duplicate number")
-	ErrMissingFile     = errors.New("missing")
-	ErrTitleMismatch   = errors.New("title mismatch")
-	ErrInvalidFormat   = errors.New("invalid format")
-	ErrSequenceGap     = errors.New("sequence gap")
+	ErrNoMigration      = errors.New("no migration found")
+	ErrDuplicateVersion = errors.New("duplicate version")
+	ErrMissingFile      = errors.New("missing")
+	ErrTitleMismatch    = errors.New("title mismatch")
+	ErrInvalidFormat    = errors.New("invalid format")
+	ErrSequenceGap      = errors.New("sequence gap")
 
 	// ErrNoMigrationTable means that the database has no '_migrations' table:
 	// the database is empty.
@@ -27,17 +27,17 @@ var (
 )
 
 // Migration is a migration: a pair of up/down files and/or a snapshot file
-// (*.all.sql) of the same number.
+// (*.all.sql) of the same version.
 type Migration struct {
-	Number int
-	Title  string
+	Version int
+	Title   string
 
 	up, down, all string // the file names; "" if not exist
 	ignores       map[string][]string
 }
 
 func (m *Migration) fileName(kind string) string {
-	return fmt.Sprintf("%06d_%s.%s.sql", m.Number, m.Title, kind)
+	return fmt.Sprintf("%06d_%s.%s.sql", m.Version, m.Title, kind)
 }
 
 // UpFile returns the name of the up migration file.
@@ -84,7 +84,7 @@ func (m *Migration) hasUpDown() bool { return m.up != "" }
 type Migrations struct {
 	fsys fs.FS
 	d    Dialect
-	list []*Migration // sorted by the number
+	list []*Migration // sorted by the version
 }
 
 // FS returns the fs.FS given to Load.
@@ -109,27 +109,27 @@ func (ms *Migrations) Last() *Migration {
 	return ms.list[len(ms.list)-1]
 }
 
-// Find returns the migration of the number.
-func (ms *Migrations) Find(num int) (*Migration, bool) {
-	i, ok := ms.index(num)
+// Find returns the migration of the version.
+func (ms *Migrations) Find(ver int) (*Migration, bool) {
+	i, ok := ms.index(ver)
 	if !ok {
 		return nil, false
 	}
 	return ms.list[i], true
 }
 
-func (ms *Migrations) index(num int) (int, bool) {
-	return slices.BinarySearchFunc(ms.list, num, func(m *Migration, n int) int { return m.Number - n })
+func (ms *Migrations) index(ver int) (int, bool) {
+	return slices.BinarySearchFunc(ms.list, ver, func(m *Migration, n int) int { return m.Version - n })
 }
 
-// resolve returns the index of the target number (Latest for the latest).
+// resolve returns the index of the target version (Latest for the latest).
 func (ms *Migrations) resolve(target int) (int, error) {
 	if target == Latest {
 		return len(ms.list) - 1, nil
 	}
 	i, ok := ms.index(target)
 	if !ok {
-		return -1, fmt.Errorf("%w: number=%06d", ErrNoMigration, target)
+		return -1, fmt.Errorf("%w: version=%06d", ErrNoMigration, target)
 	}
 	return i, nil
 }

@@ -11,7 +11,7 @@ import (
 // Status is the state of a migration: the file and the record in the database.
 type Status struct {
 	// Migration is the migration file. A migration recorded in the database
-	// but missing in the files has only the Number and the Title.
+	// but missing in the files has only the Version and the Title.
 	Migration *Migration
 	// Applied is the time recorded in the database; zero if not applied.
 	Applied time.Time
@@ -50,7 +50,7 @@ func (ms *Migrations) Status(ctx context.Context, q Querier) ([]Status, error) {
 	return sts, nil
 }
 
-// CurrentVersion returns the number of the last migration applied to the
+// CurrentVersion returns the version of the last migration applied to the
 // database.
 //
 // It returns ErrNoMigrationTable if the database has no '_migrations' table,
@@ -136,20 +136,20 @@ func parseTimeText(s string) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("cannot parse time %q", s)
 }
 
-// buildStatus merges the migration files and the records in number order.
+// buildStatus merges the migration files and the records in version order.
 func buildStatus(migs []*Migration, hists []history) iter.Seq[Status] {
 	return func(yield func(Status) bool) {
 		var i, j int
 		for i < len(migs) || j < len(hists) {
 			var st Status
 			switch {
-			case j >= len(hists) || (i < len(migs) && migs[i].Number < hists[j].id):
+			case j >= len(hists) || (i < len(migs) && migs[i].Version < hists[j].id):
 				st = Status{Migration: migs[i]}
 				i++
-			case i >= len(migs) || migs[i].Number > hists[j].id:
+			case i >= len(migs) || migs[i].Version > hists[j].id:
 				h := hists[j]
 				st = Status{
-					Migration: &Migration{Number: h.id, Title: h.title},
+					Migration: &Migration{Version: h.id, Title: h.title},
 					Applied:   h.applied,
 				}
 				j++

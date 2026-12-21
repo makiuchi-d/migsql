@@ -21,8 +21,8 @@ func TestLoad(t *testing.T) {
 	if ms.Dialect() != MySQL {
 		t.Error("Dialect() is not the given dialect")
 	}
-	if n := ms.Last().Number; n != 4 {
-		t.Errorf("Last().Number = %d wants 4", n)
+	if n := ms.Last().Version; n != 4 {
+		t.Errorf("Last().Version = %d wants 4", n)
 	}
 
 	type file struct {
@@ -30,14 +30,14 @@ func TestLoad(t *testing.T) {
 		Exists bool
 	}
 	type result struct {
-		Number        int
+		Version       int
 		Title         string
 		Up, Down, All file
 		Ignores       map[string][]string
 	}
 	res := func(m *Migration) result {
 		var r result
-		r.Number, r.Title = m.Number, m.Title
+		r.Version, r.Title = m.Version, m.Title
 		r.Up.Name, r.Up.Exists = m.UpFile()
 		r.Down.Name, r.Down.Exists = m.DownFile()
 		r.All.Name, r.All.Exists = m.SnapshotFile()
@@ -87,7 +87,7 @@ func TestLoad(t *testing.T) {
 func TestLoadFail(t *testing.T) {
 	tests := map[string]error{
 		"empty":       ErrNoMigration,
-		"duplicate":   ErrDuplicateNumber,
+		"duplicate":   ErrDuplicateVersion,
 		"mismatch":    ErrTitleMismatch,
 		"upmissing":   ErrMissingFile,
 		"downmissing": ErrMissingFile,

@@ -19,7 +19,7 @@ func TestTemplates(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	f := &cmd.Flags{Dir: t.TempDir(), Quiet: true, Num: migsql.Latest}
+	f := &cmd.Flags{Dir: t.TempDir(), Quiet: true, Target: migsql.Latest}
 	if err := tool.Init(f); err != nil {
 		t.Fatal(err)
 	}

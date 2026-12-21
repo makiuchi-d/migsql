@@ -41,12 +41,12 @@ func (t *Tool) Init(f *Flags) error {
 	return err
 }
 
-func nextNum(n int) int {
+func nextVer(n int) int {
 	return n + 10 - n%10
 }
 
 // Create writes a new pair of up/down migration files.
-// The number is --number, or the next multiple of 10 of the latest.
+// The version is --target, or the next multiple of 10 of the latest.
 func (t *Tool) Create(f *Flags, title string) error {
 	if title == "" {
 		return errors.New("title is required")
@@ -56,23 +56,23 @@ func (t *Tool) Create(f *Flags, title string) error {
 		return err
 	}
 
-	num := f.Num
-	if num == migsql.Latest {
+	ver := f.Target
+	if ver == migsql.Latest {
 		for m := range ms.Backward() {
-			num = nextNum(m.Number)
+			ver = nextVer(m.Version)
 			break
 		}
-	} else if m, ok := ms.Find(num); ok {
-		return fmt.Errorf("duplicate number: %06d %v", num, m.Title)
+	} else if m, ok := ms.Find(ver); ok {
+		return fmt.Errorf("duplicate version: %06d %v", ver, m.Title)
 	}
 
 	data := struct {
-		Number int
-		Title  string
-	}{num, title}
+		Version int
+		Title   string
+	}{ver, title}
 	sig := t.signature() + "\n"
-	up := fmt.Sprintf("%06d_%s.up.sql", num, title)
-	down := fmt.Sprintf("%06d_%s.down.sql", num, title)
+	up := fmt.Sprintf("%06d_%s.up.sql", ver, title)
+	down := fmt.Sprintf("%06d_%s.down.sql", ver, title)
 	if err := writeTemplate(f, up, sig+t.UpTemplate, data); err != nil {
 		return err
 	}
@@ -94,13 +94,13 @@ func writeTemplate(f *Flags, name, tmpl string, data any) error {
 	return tm.Execute(file, data)
 }
 
-// Check checks the migration of --number.
+// Check checks the migration of --target.
 func (t *Tool) Check(ctx context.Context, f *Flags) error {
 	ms, err := t.load(f)
 	if err != nil {
 		return err
 	}
-	diff, err := migsqltest.Check(ctx, ms, f.Num, t.OpenTemp, f.Out())
+	diff, err := migsqltest.Check(ctx, ms, f.Target, t.OpenTemp, f.Out())
 	if err != nil {
 		return err
 	}
@@ -112,10 +112,10 @@ func (t *Tool) Check(ctx context.Context, f *Flags) error {
 	return nil
 }
 
-// CheckFrom checks each migration from `from` to --number, from the oldest.
+// CheckFrom checks each migration from `from` to --target, from the oldest.
 // Each check runs in a subprocess to release the in-process database.
 func (t *Tool) CheckFrom(ctx context.Context, f *Flags, from int) error {
-	to := f.Num
+	to := f.Target
 	if to != migsql.Latest && from > to {
 		return fmt.Errorf("--from (%06d) must be less than %06d", from, to)
 	}
@@ -124,32 +124,32 @@ func (t *Tool) CheckFrom(ctx context.Context, f *Flags, from int) error {
 		return err
 	}
 	if _, ok := ms.Find(from); !ok {
-		return fmt.Errorf("%w: number=%06d", migsql.ErrNoMigration, from)
+		return fmt.Errorf("%w: version=%06d", migsql.ErrNoMigration, from)
 	}
 	if to != migsql.Latest {
 		if _, ok := ms.Find(to); !ok {
-			return fmt.Errorf("%w: number=%06d", migsql.ErrNoMigration, to)
+			return fmt.Errorf("%w: version=%06d", migsql.ErrNoMigration, to)
 		}
 	}
 
-	var nums []int
+	var vers []int
 	for m := range ms.Backward() {
-		if m.Number < from {
+		if m.Version < from {
 			break
 		}
-		if to == migsql.Latest || m.Number <= to {
-			nums = append(nums, m.Number)
+		if to == migsql.Latest || m.Version <= to {
+			vers = append(vers, m.Version)
 		}
 	}
-	slices.Reverse(nums)
+	slices.Reverse(vers)
 
-	args := []string{"check", "-n", "", "--dir", f.Dir}
+	args := []string{"check", "-t", "", "--dir", f.Dir}
 	if f.Quiet {
 		args = append(args, "-q")
 	}
-	for _, num := range nums {
-		fmt.Fprintf(f.Out(), "==== check %06d\n", num)
-		args[2] = strconv.Itoa(num)
+	for _, ver := range vers {
+		fmt.Fprintf(f.Out(), "==== check %06d\n", ver)
+		args[2] = strconv.Itoa(ver)
 		c := exec.CommandContext(ctx, os.Args[0], args...)
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stderr
@@ -163,7 +163,7 @@ func (t *Tool) CheckFrom(ctx context.Context, f *Flags, from int) error {
 	return nil
 }
 
-// Snapshot writes the *.all.sql of --number.
+// Snapshot writes the *.all.sql of --target.
 // An existing file is overwritten only with --force.
 func (t *Tool) Snapshot(ctx context.Context, f *Flags) error {
 	ms, err := t.load(f)
@@ -171,15 +171,15 @@ func (t *Tool) Snapshot(ctx context.Context, f *Flags) error {
 		return err
 	}
 	var mig *migsql.Migration
-	if f.Num == migsql.Latest {
+	if f.Target == migsql.Latest {
 		for m := range ms.Backward() {
 			mig = m
 			break
 		}
-	} else if m, ok := ms.Find(f.Num); ok {
+	} else if m, ok := ms.Find(f.Target); ok {
 		mig = m
 	} else {
-		return fmt.Errorf("%w: number=%06d", migsql.ErrNoMigration, f.Num)
+		return fmt.Errorf("%w: version=%06d", migsql.ErrNoMigration, f.Target)
 	}
 	name, exists := mig.SnapshotFile()
 	path := filepath.Join(f.Dir, name)
@@ -189,20 +189,20 @@ func (t *Tool) Snapshot(ctx context.Context, f *Flags) error {
 
 	var buf bytes.Buffer
 	fmt.Fprint(&buf, t.signature(), "\n\n")
-	if err := migsqltest.Snapshot(ctx, ms, mig.Number, t.OpenTemp, &buf, f.Out()); err != nil {
+	if err := migsqltest.Snapshot(ctx, ms, mig.Version, t.OpenTemp, &buf, f.Out()); err != nil {
 		return err
 	}
 	fmt.Fprintln(f.Out(), "writing:", path)
 	return os.WriteFile(path, buf.Bytes(), 0666)
 }
 
-// List prints the files to apply to reach --number.
+// List prints the files to apply to reach --target.
 func (t *Tool) List(ctx context.Context, f *Flags, db *sql.DB) error {
 	ms, err := t.load(f)
 	if err != nil {
 		return err
 	}
-	files, err := ms.Plan(ctx, db, f.Num)
+	files, err := ms.Plan(ctx, db, f.Target)
 	if err != nil {
 		return err
 	}
@@ -232,7 +232,7 @@ func (t *Tool) Status(ctx context.Context, f *Flags, db *sql.DB) error {
 
 func formatStatus(b []byte, st migsql.Status) []byte {
 	m := st.Migration
-	b = fmt.Appendf(b, "%06d\t", m.Number)
+	b = fmt.Appendf(b, "%06d\t", m.Version)
 	if _, ok := m.UpFile(); ok {
 		b = fmt.Append(b, "⏫⏬")
 	} else {
@@ -256,13 +256,13 @@ func formatStatus(b []byte, st migsql.Status) []byte {
 	return b
 }
 
-// Apply applies the migration files to reach --number after a confirmation.
+// Apply applies the migration files to reach --target after a confirmation.
 func (t *Tool) Apply(ctx context.Context, f *Flags, db *sql.DB, yes bool) error {
 	ms, err := t.load(f)
 	if err != nil {
 		return err
 	}
-	files, err := ms.Plan(ctx, db, f.Num)
+	files, err := ms.Plan(ctx, db, f.Target)
 	if err != nil {
 		return err
 	}
@@ -285,7 +285,7 @@ func (t *Tool) Apply(ctx context.Context, f *Flags, db *sql.DB, yes bool) error 
 			return ExitError(1)
 		}
 	}
-	return ms.Migrate(ctx, db, f.Num, func(file string) {
+	return ms.Migrate(ctx, db, f.Target, func(file string) {
 		fmt.Fprintln(out, "applying:", file)
 	})
 }

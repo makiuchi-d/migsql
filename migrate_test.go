@@ -59,7 +59,7 @@ func TestPlanMySQL(t *testing.T) {
 
 	tests := map[string]struct {
 		db  *sql.DB
-		num int
+		ver int
 		exp []string
 	}{
 		"empty->20":     {dbempty, 20, []string{"000000_init.all.sql", "000010_first.up.sql", "000020_second.up.sql"}},
@@ -71,7 +71,7 @@ func TestPlanMySQL(t *testing.T) {
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			files, err := ms.Plan(t.Context(), test.db, test.num)
+			files, err := ms.Plan(t.Context(), test.db, test.ver)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -110,7 +110,7 @@ func TestMigrateMySQL(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		num    int
+		ver    int
 		result int
 		files  []string
 	}{
@@ -122,19 +122,19 @@ func TestMigrateMySQL(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			var files []string
-			err := ms.Migrate(t.Context(), db, test.num, func(f string) { files = append(files, f) })
+			err := ms.Migrate(t.Context(), db, test.ver, func(f string) { files = append(files, f) })
 			if err != nil {
 				t.Fatal(err)
 			}
 			if d := cmp.Diff(test.files, files); d != "" {
 				t.Errorf("progress: %v", d)
 			}
-			num, err := ms.CurrentVersion(t.Context(), db)
+			ver, err := ms.CurrentVersion(t.Context(), db)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if num != test.result {
-				t.Fatalf("current version = %v, wants %v", num, test.result)
+			if ver != test.result {
+				t.Fatalf("current version = %v, wants %v", ver, test.result)
 			}
 		})
 	}
@@ -172,8 +172,8 @@ func TestMigrateConnOrTx(t *testing.T) {
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
-	if num, err := ms.CurrentVersion(t.Context(), db); err != nil || num != 30 {
-		t.Fatalf("current version = %v (%v), wants 30", num, err)
+	if ver, err := ms.CurrentVersion(t.Context(), db); err != nil || ver != 30 {
+		t.Fatalf("current version = %v (%v), wants 30", ver, err)
 	}
 }
 
@@ -239,7 +239,7 @@ func TestStatusMySQL(t *testing.T) {
 	dbempty := openMySQL(t)
 
 	type result struct {
-		Number  int
+		Version int
 		Title   string
 		Applied string
 		DBTitle string
@@ -271,7 +271,7 @@ func TestStatusMySQL(t *testing.T) {
 			}
 			var got []result
 			for _, st := range sts {
-				r := result{Number: st.Migration.Number, Title: st.Migration.Title, DBTitle: st.DBTitle}
+				r := result{Version: st.Migration.Version, Title: st.Migration.Title, DBTitle: st.DBTitle}
 				if st.IsApplied() {
 					r.Applied = st.Applied.Format(time.DateTime)
 				}
@@ -311,7 +311,7 @@ func TestMigratePG(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		num    int
+		ver    int
 		result int
 	}{
 		{"empty->10", 10, 10},
@@ -321,15 +321,15 @@ func TestMigratePG(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if err := ms.Migrate(t.Context(), db, test.num, nil); err != nil {
+			if err := ms.Migrate(t.Context(), db, test.ver, nil); err != nil {
 				t.Fatal(err)
 			}
-			num, err := ms.CurrentVersion(t.Context(), db)
+			ver, err := ms.CurrentVersion(t.Context(), db)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if num != test.result {
-				t.Fatalf("current version = %v, wants %v", num, test.result)
+			if ver != test.result {
+				t.Fatalf("current version = %v, wants %v", ver, test.result)
 			}
 		})
 	}
@@ -338,7 +338,7 @@ func TestMigratePG(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sts[1].Migration.Number != 10 || sts[1].IsApplied() {
+	if sts[1].Migration.Version != 10 || sts[1].IsApplied() {
 		t.Errorf("000010 must not be applied: %+v", sts[1])
 	}
 }

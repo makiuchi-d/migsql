@@ -13,7 +13,7 @@ type connector interface {
 	Conn(ctx context.Context) (*sql.Conn, error)
 }
 
-// Migrate moves the database to the target number (Latest for the latest)
+// Migrate moves the database to the target version (Latest for the latest)
 // by executing the files that Plan returns.
 // progress, if not nil, is called with the name of each file before it is
 // executed.

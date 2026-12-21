@@ -12,13 +12,13 @@ import (
 // snapshotIgnores are the built-in ignores to verify a *.all.sql.
 var snapshotIgnores = map[string][]string{"_migrations": {"applied"}}
 
-// Check checks that the up/down migration of num (Latest for the latest) is
+// Check checks that the up/down migration of ver (Latest for the latest) is
 // reversible, and that its *.all.sql, if exists, reproduces the state after
 // the up migration.
 // It returns the differences found, or "" if none.
 // The progress is written to logw, if not nil.
-func Check(ctx context.Context, ms *migsql.Migrations, num int, openDB OpenFunc, logw io.Writer) (string, error) {
-	mig, prev, err := target(ms, num)
+func Check(ctx context.Context, ms *migsql.Migrations, ver int, openDB OpenFunc, logw io.Writer) (string, error) {
+	mig, prev, err := target(ms, ver)
 	if err != nil {
 		return "", err
 	}

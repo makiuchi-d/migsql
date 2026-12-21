@@ -31,7 +31,7 @@ type Tool struct {
 	// It creates the '_migrations' table.
 	InitSQL string
 	// UpTemplate and DownTemplate are the text/template of a new pair of
-	// up/down files (.Number, .Title).
+	// up/down files (.Version, .Title).
 	UpTemplate   string
 	DownTemplate string
 
@@ -46,10 +46,10 @@ func (t *Tool) signature() string {
 
 // Flags is the values of the common flags.
 type Flags struct {
-	Dir   string
-	Quiet bool
-	Num   int // migsql.Latest if not given
-	Force bool
+	Dir    string
+	Quiet  bool
+	Target int // migsql.Latest if not given
+	Force  bool
 }
 
 // Out returns the writer for the progress messages.
@@ -65,26 +65,26 @@ func (t *Tool) load(f *Flags) (*migsql.Migrations, error) {
 	return migsql.Load(os.DirFS(f.Dir), t.Dialect)
 }
 
-// numValue parses integer flags as 10-based number (000010 => 10)
-type numValue int
+// verValue parses a version flag in base 10 (000010 => 10).
+type verValue int
 
-var _ pflag.Value = (*numValue)(nil)
+var _ pflag.Value = (*verValue)(nil)
 
-func (n *numValue) Set(s string) error {
+func (n *verValue) Set(s string) error {
 	v, err := strconv.ParseInt(s, 10, 64)
-	*n = numValue(v)
+	*n = verValue(v)
 	return err
 }
 
-func (n *numValue) Type() string { return "int" }
+func (n *verValue) Type() string { return "int" }
 
-func (n *numValue) String() string { return strconv.Itoa(int(*n)) }
+func (n *verValue) String() string { return strconv.Itoa(int(*n)) }
 
-// NumVarP defines a flag of a 10-based number.
+// VerVarP defines a version flag parsed in base 10.
 // The value is migsql.Latest (-1) if not given.
-func NumVarP(fs *pflag.FlagSet, p *int, name, short, defvalue, usage string) {
+func VerVarP(fs *pflag.FlagSet, p *int, name, short, defvalue, usage string) {
 	*p = migsql.Latest
-	f := fs.VarPF((*numValue)(p), name, short, usage)
+	f := fs.VarPF((*verValue)(p), name, short, usage)
 	f.DefValue = defvalue
 }
 
@@ -97,9 +97,9 @@ func (f *Flags) AddPersistentFlags(c *cobra.Command, dirShort string) {
 	fs.BoolVarP(&f.Quiet, "quiet", "q", false, "suppress progress messages")
 }
 
-// AddFlagNumber adds --number.
-func (f *Flags) AddFlagNumber(c *cobra.Command) {
-	NumVarP(c.Flags(), &f.Num, "number", "n", "latest", "target migration number")
+// AddFlagTarget adds --target.
+func (f *Flags) AddFlagTarget(c *cobra.Command) {
+	VerVarP(c.Flags(), &f.Target, "target", "t", "latest", "target migration version")
 }
 
 // AddFlagForce adds --force.

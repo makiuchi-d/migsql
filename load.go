@@ -13,7 +13,7 @@ import (
 
 var reFileName = regexp.MustCompile(`^([0-9]+)_(.*)\.(up|down|all)\.sql$`)
 
-func parseFileName(name string) (num int, title, kind string, ok bool) {
+func parseFileName(name string) (ver int, title, kind string, ok bool) {
 	m := reFileName.FindStringSubmatch(name)
 	if m == nil {
 		return 0, "", "", false
@@ -44,15 +44,15 @@ func Load(fsys fs.FS, d Dialect) (*Migrations, error) {
 			continue
 		}
 		name := ent.Name()
-		num, title, kind, ok := parseFileName(name)
+		ver, title, kind, ok := parseFileName(name)
 		if !ok {
 			continue
 		}
 
-		m, ok := mm[num]
+		m, ok := mm[ver]
 		if !ok {
-			m = &Migration{Number: num, Title: title}
-			mm[num] = m
+			m = &Migration{Version: ver, Title: title}
+			mm[ver] = m
 		}
 		var p *string
 		switch kind {
@@ -64,10 +64,10 @@ func Load(fsys fs.FS, d Dialect) (*Migrations, error) {
 			p = &m.all
 		}
 		if *p != "" {
-			return nil, fmt.Errorf("%w: %s, %s", ErrDuplicateNumber, *p, name)
+			return nil, fmt.Errorf("%w: %s, %s", ErrDuplicateVersion, *p, name)
 		}
 		if title != m.Title {
-			return nil, fmt.Errorf("%w: %06d %q, %q", ErrTitleMismatch, num, m.Title, title)
+			return nil, fmt.Errorf("%w: %06d %q, %q", ErrTitleMismatch, ver, m.Title, title)
 		}
 		*p = name
 	}
@@ -82,13 +82,13 @@ func Load(fsys fs.FS, d Dialect) (*Migrations, error) {
 	}
 
 	ms := &Migrations{fsys: fsys, d: d}
-	for _, num := range slices.Sorted(maps.Keys(mm)) {
-		m := mm[num]
+	for _, ver := range slices.Sorted(maps.Keys(mm)) {
+		m := mm[ver]
 		if m.up == "" && m.down != "" {
-			return nil, fmt.Errorf("%w up.sql: %06d", ErrMissingFile, num)
+			return nil, fmt.Errorf("%w up.sql: %06d", ErrMissingFile, ver)
 		}
 		if m.up != "" && m.down == "" {
-			return nil, fmt.Errorf("%w down.sql: %06d", ErrMissingFile, num)
+			return nil, fmt.Errorf("%w down.sql: %06d", ErrMissingFile, ver)
 		}
 		m.ignores = make(map[string][]string)
 		if m.down != "" {
