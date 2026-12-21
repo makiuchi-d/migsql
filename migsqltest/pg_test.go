@@ -2,7 +2,6 @@ package migsqltest_test
 
 import (
 	"bytes"
-	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -55,7 +54,7 @@ func TestCheckPG(t *testing.T) {
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
 			ms := load(t, filepath.Join(dir, test.dir), migsql.Postgres)
-			diff, err := migsqltest.Check(t.Context(), io.Discard, pgServer.Open, ms, test.num)
+			diff, err := migsqltest.Check(t.Context(), ms, test.num, pgServer.Open, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -84,7 +83,7 @@ func TestCheckPGSnapshotDiffers(t *testing.T) {
 	}
 
 	ms := load(t, dir, migsql.Postgres)
-	diff, err := migsqltest.Check(t.Context(), io.Discard, pgServer.Open, ms, 20)
+	diff, err := migsqltest.Check(t.Context(), ms, 20, pgServer.Open, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +118,7 @@ func TestSnapshotPG(t *testing.T) {
 
 	ms := load(t, dir, d)
 	var buf bytes.Buffer
-	if err := migsqltest.Snapshot(t.Context(), io.Discard, &buf, pgServer.Open, ms, migsql.Latest); err != nil {
+	if err := migsqltest.Snapshot(t.Context(), ms, migsql.Latest, pgServer.Open, &buf, nil); err != nil {
 		t.Fatal(err)
 	}
 	file := "000020_insert.all.sql"
@@ -141,7 +140,7 @@ func TestSnapshotPG(t *testing.T) {
 	// the same state always gives the same file
 	ms = load(t, dir, d)
 	var buf2 bytes.Buffer
-	if err := migsqltest.Snapshot(t.Context(), io.Discard, &buf2, pgServer.Open, ms, migsql.Latest); err != nil {
+	if err := migsqltest.Snapshot(t.Context(), ms, migsql.Latest, pgServer.Open, &buf2, nil); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(withoutApplied(buf.Bytes()), withoutApplied(buf2.Bytes())) {

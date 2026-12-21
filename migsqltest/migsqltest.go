@@ -36,8 +36,11 @@ import (
 //	}
 type OpenFunc func(ctx context.Context) (*sql.DB, error)
 
-func info(w io.Writer, a ...any) {
-	fmt.Fprintln(w, a...)
+// info writes the progress to logw, if not nil.
+func info(logw io.Writer, a ...any) {
+	if logw != nil {
+		fmt.Fprintln(logw, a...)
+	}
 }
 
 // target returns the migration of num (Latest for the latest) and the number
@@ -63,13 +66,12 @@ func target(ms *migsql.Migrations, num int) (*migsql.Migration, int, error) {
 
 // session is a temporary database pinned to a connection.
 type session struct {
-	w    io.Writer
 	ms   *migsql.Migrations
 	db   *sql.DB
 	conn *sql.Conn
 }
 
-func open(ctx context.Context, w io.Writer, openDB OpenFunc, ms *migsql.Migrations) (*session, error) {
+func open(ctx context.Context, ms *migsql.Migrations, openDB OpenFunc) (*session, error) {
 	db, err := openDB(ctx)
 	if err != nil {
 		return nil, err
@@ -79,7 +81,7 @@ func open(ctx context.Context, w io.Writer, openDB OpenFunc, ms *migsql.Migratio
 		db.Close()
 		return nil, err
 	}
-	return &session{w: w, ms: ms, db: db, conn: conn}, nil
+	return &session{ms: ms, db: db, conn: conn}, nil
 }
 
 func (s *session) Close() {
@@ -87,30 +89,34 @@ func (s *session) Close() {
 	s.db.Close()
 }
 
-// apply executes the files.
-func (s *session) apply(ctx context.Context, files ...string) error {
-	for _, f := range files {
-		info(s.w, "applying:", f)
-		b, err := fs.ReadFile(s.ms.FS(), f)
-		if err != nil {
-			return err
-		}
-		for stmt := range s.ms.Dialect().Statements(b) {
-			if _, err := s.conn.ExecContext(ctx, stmt); err != nil {
-				return fmt.Errorf("%s: %w", f, err)
-			}
+// apply executes the file. The progress is written to logw, if not nil.
+func (s *session) apply(ctx context.Context, file string, logw io.Writer) error {
+	info(logw, "applying:", file)
+	b, err := fs.ReadFile(s.ms.FS(), file)
+	if err != nil {
+		return err
+	}
+	for stmt := range s.ms.Dialect().Statements(b) {
+		if _, err := s.conn.ExecContext(ctx, stmt); err != nil {
+			return fmt.Errorf("%s: %w", file, err)
 		}
 	}
 	return nil
 }
 
 // migrate restores the state of num on the empty database.
-func (s *session) migrate(ctx context.Context, num int) error {
+// The progress is written to logw, if not nil.
+func (s *session) migrate(ctx context.Context, num int, logw io.Writer) error {
 	files, err := s.ms.Plan(ctx, s.conn, num)
 	if err != nil {
 		return err
 	}
-	return s.apply(ctx, files...)
+	for _, f := range files {
+		if err := s.apply(ctx, f, logw); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *session) snapshot(ctx context.Context) (*dbstate.Snapshot, error) {

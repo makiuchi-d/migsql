@@ -171,7 +171,7 @@ SELECT c.relname AS name,
 // data would lose a counter set by setval or advanced past the rows.
 func getSequences(ctx context.Context, q Querier) ([]*sequence, error) {
 	var seqs []*sequence
-	err := dbutil.Each(ctx, q, func(rows *sql.Rows) error {
+	err := dbutil.Each(ctx, q, qSequences, nil, func(rows *sql.Rows) error {
 		s := &sequence{}
 		err := rows.Scan(&s.Name, &s.Type, &s.Start, &s.Increment, &s.Min, &s.Max, &s.Cache,
 			&s.Cycle, &s.Identity, &s.OwnerTable, &s.OwnerColumn)
@@ -180,7 +180,7 @@ func getSequences(ctx context.Context, q Querier) ([]*sequence, error) {
 		}
 		seqs = append(seqs, s)
 		return nil
-	}, qSequences)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -313,20 +313,20 @@ func getTables(ctx context.Context, q Querier, seqs []*sequence) ([]*dbstate.Obj
 	}
 
 	colmap := make(map[string][]*column, len(names))
-	err = dbutil.Each(ctx, q, func(rows *sql.Rows) error {
+	err = dbutil.Each(ctx, q, qColumns, nil, func(rows *sql.Rows) error {
 		c := &column{}
 		if err := rows.Scan(&c.Table, &c.Name, &c.Type, &c.NotNull, &c.Identity, &c.Generated, &c.Default); err != nil {
 			return err
 		}
 		colmap[c.Table] = append(colmap[c.Table], c)
 		return nil
-	}, qColumns)
+	})
 	if err != nil {
 		return nil, err
 	}
 
 	conmap := make(map[string][]*constraint, len(names))
-	err = dbutil.Each(ctx, q, func(rows *sql.Rows) error {
+	err = dbutil.Each(ctx, q, qConstraints, nil, func(rows *sql.Rows) error {
 		c := &constraint{}
 		if err := rows.Scan(&c.Table, &c.Name, &c.Def, &c.RefTable); err != nil {
 			return err
@@ -340,25 +340,25 @@ func getTables(ctx context.Context, q Querier, seqs []*sequence) ([]*dbstate.Obj
 			addDep(t, dbstate.Ref{Kind: dbstate.KindTable, Name: c.RefTable.String})
 		}
 		return nil
-	}, qConstraints)
+	})
 	if err != nil {
 		return nil, err
 	}
 
 	idxmap := make(map[string][]string, len(names))
-	err = dbutil.Each(ctx, q, func(rows *sql.Rows) error {
+	err = dbutil.Each(ctx, q, qIndexes, nil, func(rows *sql.Rows) error {
 		var table, def string
 		if err := rows.Scan(&table, &def); err != nil {
 			return err
 		}
 		idxmap[table] = append(idxmap[table], def)
 		return nil
-	}, qIndexes)
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	err = dbutil.Each(ctx, q, func(rows *sql.Rows) error {
+	err = dbutil.Each(ctx, q, qSequenceUses, nil, func(rows *sql.Rows) error {
 		var table, seq string
 		if err := rows.Scan(&table, &seq); err != nil {
 			return err
@@ -367,7 +367,7 @@ func getTables(ctx context.Context, q Querier, seqs []*sequence) ([]*dbstate.Obj
 			addDep(t, dbstate.Ref{Kind: dbstate.KindSequence, Name: seq})
 		}
 		return nil
-	}, qSequenceUses)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -456,14 +456,14 @@ func getRecords(ctx context.Context, q Querier, table string) (*dbstate.Records,
 	name := quoteIdent(table)
 
 	var cols []recordColumn
-	err := dbutil.Each(ctx, q, func(rows *sql.Rows) error {
+	err := dbutil.Each(ctx, q, qRecordColumns, []any{name}, func(rows *sql.Rows) error {
 		var c recordColumn
 		if err := rows.Scan(&c.Name, &c.Always, &c.Category, &c.Bytea); err != nil {
 			return err
 		}
 		cols = append(cols, c)
 		return nil
-	}, qRecordColumns, name)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -516,7 +516,7 @@ func getRecords(ctx context.Context, q Querier, table string) (*dbstate.Records,
 	for i := range vals {
 		ptrs[i] = &vals[i]
 	}
-	err = dbutil.Each(ctx, q, func(rows *sql.Rows) error {
+	err = dbutil.Each(ctx, q, query, nil, func(rows *sql.Rows) error {
 		if err := rows.Scan(ptrs...); err != nil {
 			return err
 		}
@@ -526,7 +526,7 @@ func getRecords(ctx context.Context, q Querier, table string) (*dbstate.Records,
 		}
 		rec.Rows = append(rec.Rows, row)
 		return nil
-	}, query)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -569,7 +569,7 @@ SELECT p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')',
 
 func getProcedures(ctx context.Context, q Querier) ([]*dbstate.Object, error) {
 	var objs []*dbstate.Object
-	err := dbutil.Each(ctx, q, func(rows *sql.Rows) error {
+	err := dbutil.Each(ctx, q, qProcedures, nil, func(rows *sql.Rows) error {
 		var name, schema, def string
 		if err := rows.Scan(&name, &schema, &def); err != nil {
 			return err
@@ -580,7 +580,7 @@ func getProcedures(ctx context.Context, q Querier) ([]*dbstate.Object, error) {
 			Stmts: []string{unqualify(strings.TrimSpace(def), schema)},
 		})
 		return nil
-	}, qProcedures)
+	})
 	return objs, err
 }
 

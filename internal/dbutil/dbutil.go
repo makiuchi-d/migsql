@@ -13,7 +13,7 @@ type Querier interface {
 }
 
 // Each calls fn for each row of the query.
-func Each(ctx context.Context, q Querier, fn func(*sql.Rows) error, query string, args ...any) error {
+func Each(ctx context.Context, q Querier, query string, args []any, fn func(*sql.Rows) error) error {
 	rows, err := q.QueryContext(ctx, query, args...)
 	if err != nil {
 		return err
@@ -50,14 +50,14 @@ func Row(ctx context.Context, q Querier, query string, args []any, dest ...any) 
 // Strings returns the values of the first column.
 func Strings(ctx context.Context, q Querier, query string, args ...any) ([]string, error) {
 	var ss []string
-	err := Each(ctx, q, func(rows *sql.Rows) error {
+	err := Each(ctx, q, query, args, func(rows *sql.Rows) error {
 		var s string
 		if err := rows.Scan(&s); err != nil {
 			return err
 		}
 		ss = append(ss, s)
 		return nil
-	}, query, args...)
+	})
 	return ss, err
 }
 

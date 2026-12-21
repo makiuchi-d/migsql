@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
-	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -145,7 +144,7 @@ func TestCheckMySQL(t *testing.T) {
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
 			ms := load(t, filepath.Join(dir, test.dir), migsql.MySQL)
-			diff, err := migsqltest.Check(t.Context(), io.Discard, tempmysql.Open, ms, test.num)
+			diff, err := migsqltest.Check(t.Context(), ms, test.num, tempmysql.Open, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -164,7 +163,7 @@ func TestCheckFail(t *testing.T) {
 	}
 	for name, num := range tests {
 		t.Run(name, func(t *testing.T) {
-			_, err := migsqltest.Check(t.Context(), io.Discard, tempmysql.Open, ms, num)
+			_, err := migsqltest.Check(t.Context(), ms, num, tempmysql.Open, nil)
 			if err == nil {
 				t.Fatal("must be an error")
 			}
@@ -208,7 +207,7 @@ func TestSnapshotMySQL(t *testing.T) {
 			ms := load(t, dir, d)
 
 			var buf bytes.Buffer
-			if err := migsqltest.Snapshot(t.Context(), io.Discard, &buf, tempmysql.Open, ms, test.num); err != nil {
+			if err := migsqltest.Snapshot(t.Context(), ms, test.num, tempmysql.Open, &buf, nil); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.WriteFile(filepath.Join(dir, test.file), buf.Bytes(), 0666); err != nil {
@@ -230,7 +229,7 @@ func TestSnapshotMySQL(t *testing.T) {
 			// even if the snapshot of the number exists now.
 			ms = load(t, dir, d)
 			var buf2 bytes.Buffer
-			if err := migsqltest.Snapshot(t.Context(), io.Discard, &buf2, tempmysql.Open, ms, test.num); err != nil {
+			if err := migsqltest.Snapshot(t.Context(), ms, test.num, tempmysql.Open, &buf2, nil); err != nil {
 				t.Fatal(err)
 			}
 			if !bytes.Equal(withoutApplied(buf.Bytes()), withoutApplied(buf2.Bytes())) {
@@ -250,7 +249,7 @@ func TestCheckOpenFunc(t *testing.T) {
 		dbs = append(dbs, db)
 		return db, err
 	}
-	diff, err := migsqltest.Check(t.Context(), io.Discard, open, ms, 30) // with a snapshot
+	diff, err := migsqltest.Check(t.Context(), ms, 30, open, nil) // with a snapshot
 	if err != nil {
 		t.Fatal(err)
 	}

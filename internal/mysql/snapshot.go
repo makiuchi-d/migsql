@@ -216,14 +216,14 @@ func getProcedures(ctx context.Context, q Querier) ([]*dbstate.Object, error) {
 func showCreateProcedure(ctx context.Context, q Querier, name string) (string, error) {
 	var create string
 	found := false
-	err := dbutil.Each(ctx, q, func(rows *sql.Rows) error {
+	err := dbutil.Each(ctx, q, "SHOW CREATE PROCEDURE "+quoteIdent(name), nil, func(rows *sql.Rows) error {
 		v, err := dbutil.Named(rows, "Create Procedure")
 		if err != nil {
 			return err
 		}
 		create, found = v[0].String, true
 		return nil
-	}, "SHOW CREATE PROCEDURE "+quoteIdent(name))
+	})
 	if err == nil && !found {
 		err = sql.ErrNoRows
 	}
@@ -265,14 +265,14 @@ func getRecords(ctx context.Context, q Querier, t *table) (*dbstate.Records, err
  WHERE table_schema = DATABASE() AND table_name = ?
  ORDER BY ordinal_position`
 	var allcols []column
-	err := dbutil.Each(ctx, q, func(rows *sql.Rows) error {
+	err := dbutil.Each(ctx, q, qcols, []any{name}, func(rows *sql.Rows) error {
 		var c column
 		if err := rows.Scan(&c.Name, &c.DataType); err != nil {
 			return err
 		}
 		allcols = append(allcols, c)
 		return nil
-	}, qcols, name)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -320,7 +320,7 @@ func getRecords(ctx context.Context, q Querier, t *table) (*dbstate.Records, err
 	for i := range vals {
 		ptrs[i] = &vals[i]
 	}
-	err = dbutil.Each(ctx, q, func(rows *sql.Rows) error {
+	err = dbutil.Each(ctx, q, query, nil, func(rows *sql.Rows) error {
 		if err := rows.Scan(ptrs...); err != nil {
 			return err
 		}
@@ -330,7 +330,7 @@ func getRecords(ctx context.Context, q Querier, t *table) (*dbstate.Records, err
 		}
 		rec.Rows = append(rec.Rows, row)
 		return nil
-	}, query)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -366,7 +366,7 @@ type keyColumn struct {
 func primaryKey(ctx context.Context, q Querier, table string) ([]string, error) {
 	var keys []keyColumn
 	query := "SHOW KEYS FROM " + quoteIdent(table) + " WHERE Key_name = 'PRIMARY'"
-	err := dbutil.Each(ctx, q, func(rows *sql.Rows) error {
+	err := dbutil.Each(ctx, q, query, nil, func(rows *sql.Rows) error {
 		v, err := dbutil.Named(rows, "Column_name", "Seq_in_index")
 		if err != nil {
 			return err
@@ -377,7 +377,7 @@ func primaryKey(ctx context.Context, q Querier, table string) ([]string, error) 
 		}
 		keys = append(keys, keyColumn{Column: v[0].String, Seq: seq})
 		return nil
-	}, query)
+	})
 	if err != nil {
 		return nil, err
 	}

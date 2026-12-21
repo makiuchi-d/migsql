@@ -100,7 +100,7 @@ func (t *Tool) Check(ctx context.Context, f *Flags) error {
 	if err != nil {
 		return err
 	}
-	diff, err := migsqltest.Check(ctx, f.Out(), t.OpenTemp, ms, f.Num)
+	diff, err := migsqltest.Check(ctx, ms, f.Num, t.OpenTemp, f.Out())
 	if err != nil {
 		return err
 	}
@@ -189,7 +189,7 @@ func (t *Tool) Snapshot(ctx context.Context, f *Flags) error {
 
 	var buf bytes.Buffer
 	fmt.Fprint(&buf, t.signature(), "\n\n")
-	if err := migsqltest.Snapshot(ctx, f.Out(), &buf, t.OpenTemp, ms, mig.Number); err != nil {
+	if err := migsqltest.Snapshot(ctx, ms, mig.Number, t.OpenTemp, &buf, f.Out()); err != nil {
 		return err
 	}
 	fmt.Fprintln(f.Out(), "writing:", path)

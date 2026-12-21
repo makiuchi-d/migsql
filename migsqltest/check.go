@@ -16,8 +16,8 @@ var snapshotIgnores = map[string][]string{"_migrations": {"applied"}}
 // reversible, and that its *.all.sql, if exists, reproduces the state after
 // the up migration.
 // It returns the differences found, or "" if none.
-// The progress is written to w.
-func Check(ctx context.Context, w io.Writer, openDB OpenFunc, ms *migsql.Migrations, num int) (string, error) {
+// The progress is written to logw, if not nil.
+func Check(ctx context.Context, ms *migsql.Migrations, num int, openDB OpenFunc, logw io.Writer) (string, error) {
 	mig, prev, err := target(ms, num)
 	if err != nil {
 		return "", err
@@ -25,7 +25,7 @@ func Check(ctx context.Context, w io.Writer, openDB OpenFunc, ms *migsql.Migrati
 	up, _ := mig.UpFile()
 	down, _ := mig.DownFile()
 
-	s, err := open(ctx, w, openDB, ms)
+	s, err := open(ctx, ms, openDB)
 	if err != nil {
 		return "", err
 	}
@@ -35,7 +35,7 @@ func Check(ctx context.Context, w io.Writer, openDB OpenFunc, ms *migsql.Migrati
 		}
 	}()
 
-	if err := s.migrate(ctx, prev); err != nil {
+	if err := s.migrate(ctx, prev, logw); err != nil {
 		return "", err
 	}
 	ss1, err := s.snapshot(ctx)
@@ -43,8 +43,8 @@ func Check(ctx context.Context, w io.Writer, openDB OpenFunc, ms *migsql.Migrati
 		return "", err
 	}
 
-	info(w, "---- up/down")
-	if err := s.apply(ctx, up); err != nil {
+	info(logw, "---- up/down")
+	if err := s.apply(ctx, up, logw); err != nil {
 		return "", err
 	}
 	all, hasSnapshot := mig.SnapshotFile()
@@ -55,42 +55,42 @@ func Check(ctx context.Context, w io.Writer, openDB OpenFunc, ms *migsql.Migrati
 			return "", err
 		}
 	}
-	if err := s.apply(ctx, down); err != nil {
+	if err := s.apply(ctx, down, logw); err != nil {
 		return "", err
 	}
 	ss3, err := s.snapshot(ctx)
 	if err != nil {
 		return "", err
 	}
-	info(w, "checking...")
+	info(logw, "checking...")
 	if diff := Diff(ss1, ss3, DiffOptions{Ignores: mig.Ignores()}); diff != "" {
 		return strings.TrimSuffix(diff, "\n"), nil
 	}
-	info(w, "ok")
+	info(logw, "ok")
 
 	if !hasSnapshot {
 		return "", nil
 	}
 
-	info(w, "---- snapshot")
+	info(logw, "---- snapshot")
 	s.Close()
 	s = nil
-	s2, err := open(ctx, w, openDB, ms)
+	s2, err := open(ctx, ms, openDB)
 	if err != nil {
 		return "", err
 	}
 	defer s2.Close()
-	if err := s2.apply(ctx, all); err != nil {
+	if err := s2.apply(ctx, all, logw); err != nil {
 		return "", err
 	}
 	ss4, err := s2.snapshot(ctx)
 	if err != nil {
 		return "", err
 	}
-	info(w, "checking...")
+	info(logw, "checking...")
 	if diff := Diff(ss2, ss4, DiffOptions{Ignores: snapshotIgnores}); diff != "" {
 		return strings.TrimSuffix(diff, "\n"), nil
 	}
-	info(w, "ok")
+	info(logw, "ok")
 	return "", nil
 }
