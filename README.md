@@ -26,7 +26,7 @@ Download the archive for your platform from the [Releases](https://github.com/ma
 #### For MySQL (migy)
 
 ```bash
-go install github.com/makiuchi-d/migsql/cmd/migy@latest
+go install -tags=gms_pure_go github.com/makiuchi-d/migsql/cmd/migy@latest
 ```
 
 #### For PostgreSQL (pigy)
@@ -240,6 +240,8 @@ func TestMigrations(t *testing.T) {
 ```
 
 For PostgreSQL, pass the `Open` method of `temppg.New()`, and `Close` it at the end.
+
+To build `tempdb/tempmysql` with `CGO_ENABLED=0`, add `-tags=gms_pure_go`.
 
 ### Packages
 

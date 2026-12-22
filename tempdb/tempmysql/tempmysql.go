@@ -23,7 +23,6 @@ var count atomic.Int64
 func Open(ctx context.Context) (*sql.DB, error) {
 	name := fmt.Sprintf("tmp%d", count.Add(1))
 	db := memory.NewDatabase(name)
-	db.EnablePrimaryKeyIndexes()
 	p := &provider{name: name, pro: memory.NewDBProvider(db)}
 	conn, err := driver.New(p, nil).OpenConnector(name)
 	if err != nil {
@@ -45,7 +44,7 @@ func (p *provider) Resolve(dsn string, options *driver.Options) (string, gms.Dat
 }
 
 func (p *provider) NewSession(ctx context.Context, id uint32, conn *driver.Connector) (gms.Session, error) {
-	s := memory.NewSession(gms.NewBaseSession(), p.pro)
+	s := memory.NewSession(gms.NewBaseSessionWithVariables(conn.EngineVariables()), p.pro)
 	s.SetCurrentDatabase(p.name)
 	return s, nil
 }

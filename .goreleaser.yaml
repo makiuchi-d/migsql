@@ -8,6 +8,8 @@ builds:
     binary: migy
     env:
       - CGO_ENABLED=0
+    tags:
+      - gms_pure_go
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
     # The version is taken from the VCS info by debug.ReadBuildInfo().
